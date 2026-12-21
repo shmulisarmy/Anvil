@@ -1,0 +1,26 @@
+interface Addable {
+    __add__(other Self) Self
+}
+
+class Counter {
+    count int
+
+    __add__(other Self) Self {
+        return Counter{count: this.count + other.count}
+    }
+}
+
+function add[T: Addable](a T, b T) T {
+    return a + b
+}
+
+function twice[U: Addable](value U) U {
+    return add(value, value)
+}
+
+function main() {
+    n int = twice(21)
+    text string = twice("hi")
+    total Counter = twice(Counter{count: 4})
+    again Counter = add[Counter](total, total)
+}

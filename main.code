@@ -1,0 +1,142 @@
+function print[T: any](item: T) {
+    !!Builtin
+}
+
+interface any{}
+
+class Person{
+    name string
+    age int
+
+    __add__(other Person) Person{
+        return other
+    }
+
+
+
+    speak(to_say: string){
+        print(this)
+        print(" is saying ")
+        print(to_say)
+    }
+
+
+    
+}
+
+
+
+class Person2{
+    name string2
+    age int
+}
+
+
+
+function get_person() {
+    return Person{name: "Alex", age: 30}
+}
+
+function get_person_wrapper() {
+    return get_person()
+}
+
+
+class Box[T: any]{
+    item1 T
+    item2 T
+
+
+    display(){
+        print(this.item1)
+        print(this.item2)
+    }
+
+}
+
+function add(a int, b int) int{
+    return a + b
+}
+
+
+interface Addable {
+    __add__(other Self) Self
+}
+
+
+interface Comare {
+    __eq__(other Self) bool
+}
+
+
+
+
+function generic_compare[T1: Comare, T2: Comare](a T1, b T2){
+    return a == a
+}
+
+
+
+
+
+function generic_add[T: Addable](a T, b T) T{
+    return a + b
+}
+
+type U2 = union[int, Person]
+type U = union[string, U2]
+function gives_string_or_int() U {
+    if 1 > 2{
+        return "hey"
+    } 
+    return 2
+
+}
+
+
+
+
+
+type Number = int
+type Vector = List[int]
+type Truck[T] = List[T]
+
+
+
+
+
+
+function is_smart_and_can_infer_generics_recursively[T:any](a Box[T]){
+    return a.item1
+}
+
+
+
+
+type Int_box = Box[int]
+type P = Person
+
+
+function main() {
+    a := 1
+    p := &a
+    b := *p
+}
+
+
+
+function get_u[T: any]()union[int, T]{
+    return 1
+}
+
+
+class List[T: any] {
+    append(item T){
+        !!Builtin
+    }
+
+    get_item(index int) T {
+        !!Builtin
+    }
+
+}

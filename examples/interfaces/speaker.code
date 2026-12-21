@@ -1,0 +1,30 @@
+interface Speaker {
+    speak(other Self)
+    name() string
+}
+
+function print[T: any](value T) { !!Builtin }
+
+class Person {
+    label string
+
+    speak(friend Person) {
+        print(friend.name())
+    }
+
+    name() string {
+        return this.label
+    }
+}
+
+function introduce[T: Speaker](a T, b T) string {
+    a.speak(b)
+    return a.name()
+}
+
+function main() {
+    alex := Person{label: "Alex"}
+    sam := Person{label: "Sam"}
+    first string = introduce(alex, sam)
+    second string = introduce[Person](sam, alex)
+}

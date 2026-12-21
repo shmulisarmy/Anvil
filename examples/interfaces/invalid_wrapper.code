@@ -1,0 +1,13 @@
+interface Addable {
+    __add__(other Self) Self
+}
+
+function add[T: Addable](a T, b T) T {
+    return a + b
+}
+
+function wrapper[T: any](a T, b T) T {
+    return add(a, b)
+}
+
+function main() {}
