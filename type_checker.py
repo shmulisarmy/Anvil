@@ -206,11 +206,17 @@ def check_expression(scope: Block, expression: Expression) -> TypeRef:
         case Call():
             return _check_call(scope, expression)
         case AddressOf(value=value):
-            value_type = check_expression(scope, value)
-            if not expression.implicit and not _is_addressable(scope, value):
+            if not _is_addressable(scope, value):
+                if expression.implicit:
+                    raise value.error("Cannot call a method on a temporary value. Store it in a variable first.")
                 raise expression.error("Cannot take address of expression: expected a variable, addressable field, or dereference")
+            value_type = check_expression(scope, value)
             return TypeRef("pointer", [value_type])
-        case FieldAccess(object=obj) | Dereference(value=obj):
+        case FieldAccess(object=obj):
+            check_expression(scope, obj)
+            if not _is_addressable(scope, expression):
+                raise expression.error(f"Cannot access field '{expression.field}' on a temporary value. Store it in a variable first.")
+        case Dereference(value=obj):
             check_expression(scope, obj)
         case CompositeLiteral():
             cls, arguments = resolve_literal(scope, expression)

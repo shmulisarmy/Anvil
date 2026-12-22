@@ -25,6 +25,7 @@ class TypeRef(Node):
 class TypedName(Node):
     name: str
     type: TypeRef
+    local_id: int | None = field(default=None, kw_only=True, compare=False, repr=False)
 
 
 @dataclass
@@ -73,6 +74,17 @@ class Block(Node):
 
 
 @dataclass
+class FunctionDeclCompilationInfo:
+    next_local_id: int = 0
+
+    def assign_local_id(self, variable: TypedName | VarDecl) -> int:
+        if variable.local_id is None:
+            variable.local_id = self.next_local_id
+        self.next_local_id = max(self.next_local_id, variable.local_id + 1)
+        return variable.local_id
+
+
+@dataclass
 class FunctionDecl(Node):
     name: str
     constraints: dict[str, TypeRef]
@@ -80,6 +92,9 @@ class FunctionDecl(Node):
     parameters: list[TypedName]
     return_type: TypeRef | None
     body: Block
+    compilation_info: FunctionDeclCompilationInfo = field(
+        default_factory=FunctionDeclCompilationInfo, init=False, repr=False, compare=False
+    )
     is_builtin: bool = field(default=False, kw_only=True)
     inferring_return: bool = field(default=False, init=False, repr=False, compare=False)
     parent_scope: Program | ClassDecl = field(init=False, repr=False, compare=False)
@@ -95,6 +110,8 @@ class FunctionDecl(Node):
 
     def __post_init__(self):
         self.body.parent_scope = self
+        for parameter in self.parameters:
+            self.compilation_info.assign_local_id(parameter)
 
 
 @dataclass
@@ -148,6 +165,7 @@ class VarDecl(Node):
     name: str
     type: TypeRef | None  # None for :=
     initializer: Expression | None
+    local_id: None|int = None
 
 
 @dataclass

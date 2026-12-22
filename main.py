@@ -6,6 +6,8 @@ import sys
 from ast_nodes import FunctionDecl
 from formatter import Formatter
 from diagnostics import SourceError
+from generate_ir import generate_statement_ir
+from ir_formatter import format_ir
 from parser import parse
 from type_checker import check_program
 
@@ -32,7 +34,15 @@ try:
             report(error)
         raise SystemExit(1)
 
-    print(output)
+    print(output, flush=True)
+    block_ir = []
+    statements = {}
+    for statement in main.body.statements:
+        statements[len(block_ir)] = statement
+        block_ir.extend(generate_statement_ir(main.body, statement))
+    ir_color = sys.stderr.isatty() and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
+    print("\n" + format_ir(main, block_ir, statements, color=ir_color), file=sys.stderr)
+
 except SourceError as error:
     report(error)
     raise SystemExit(1) from None
