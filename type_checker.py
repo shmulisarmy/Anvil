@@ -178,6 +178,7 @@ def _check_call(scope: Block, call: Call) -> TypeRef:
     resolved = resolve_call(scope, call)
     func = resolved.function
     if isinstance(func, MethodSignature):
+        assert isinstance(call.callee, FieldAccess)
         check_expression(scope, call.callee.object)
         bindings = {}
     else:
@@ -191,7 +192,7 @@ def _check_call(scope: Block, call: Call) -> TypeRef:
     return call_return_type(resolved)
 
 
-def _is_addressable(scope: Block, value: Expression) -> bool:
+def _is_addressable(scope: Scope, value: Expression) -> bool:
     if isinstance(value, FieldAccess):
         # A pointer receiver denotes storage even when returned by a call.
         _, is_pointer = receiver_type(scope, value.object)
@@ -244,7 +245,7 @@ def check_statement(scope: Block, statement: Statement, errors: list[SourceError
     match statement:
         case VarDecl(initializer=None):
             return
-        case VarDecl(initializer=value):
+        case VarDecl(initializer=value) if value is not None:
             actual = check_expression(scope, value)
             if statement.type is None:
                 statement.type = replace(actual, infered=True)

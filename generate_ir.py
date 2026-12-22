@@ -16,10 +16,11 @@ from type_checker import _is_addressable
 
 
 def _local_id(scope: Scope, variable: TypedName | VarDecl) -> int:
-    while isinstance(scope, Block):
-        scope = getattr(scope, "parent_scope", None)
-    if isinstance(scope, FunctionDecl):
-        return scope.compilation_info.assign_local_id(variable)
+    owner: Scope | None = scope
+    while isinstance(owner, Block):
+        owner = getattr(owner, "parent_scope", None)
+    if isinstance(owner, FunctionDecl):
+        return owner.compilation_info.assign_local_id(variable)
     if variable.local_id is None:
         raise ValueError("Local declaration needs an enclosing function or an explicit local_id")
     return variable.local_id
@@ -29,53 +30,55 @@ def add_offset_under_deref(instructions: list, offset: AddOffset):
     deref = instructions[-1]
     assert isinstance(deref, DereferenceInstruction)
     deref.type = offset.new_size
+    deref.span = offset.span
     instructions.insert(-1, offset)
 
 
 def generate_expression_ir(scope: Scope, expression: Expression):
-    instrctions = []
+    instructions = []
+    span = expression.span
     match expression:
         case String() | Integer():
-            instrctions.append(LoadConstant(expression.value))
+            instructions.append(LoadConstant(expression.value, span=span))
         case CompositeLiteral():
             _, arguments = resolve_literal(scope, expression)
             for arg in arguments:
-                instrctions.extend(generate_expression_ir(scope, arg))
+                instructions.extend(generate_expression_ir(scope, arg))
         case Binary(left=left, operator=op, right=right):
-            instrctions.extend(generate_expression_ir(scope, left))
+            instructions.extend(generate_expression_ir(scope, left))
             right_ir = generate_expression_ir(scope, right)
             if op == "&&":
-                false_label, done = Label(), Label()
-                instrctions.extend([
-                    JumpIfZero(false_label),
+                false_label, done = Label(span=span), Label(span=span)
+                instructions.extend([
+                    JumpIfZero(false_label, span=left.span),
                     *right_ir,
-                    Jump(done),
+                    Jump(done, span=span),
                     false_label,
-                    LoadConstant(0),
+                    LoadConstant(0, span=span),
                     done,
                 ])
             elif op == "||":
-                evaluate_right, done = Label(), Label()
-                instrctions.extend([
-                    JumpIfZero(evaluate_right),
-                    LoadConstant(1),
-                    Jump(done),
+                evaluate_right, done = Label(span=span), Label(span=span)
+                instructions.extend([
+                    JumpIfZero(evaluate_right, span=left.span),
+                    LoadConstant(1, span=span),
+                    Jump(done, span=span),
                     evaluate_right,
                     *right_ir,
                     done,
                 ])
             else:
-                instrctions.extend(right_ir)
-                instrctions.append(BinaryOperation(
-                    op, get_expression_type(scope, left), get_expression_type(scope, right)
+                instructions.extend(right_ir)
+                instructions.append(BinaryOperation(
+                    op, get_expression_type(scope, left), get_expression_type(scope, right), span=span
                 ))
         case AddressOf():
-            instrctions.extend(generate_expression_ir(scope, expression.value))
-            deref = instrctions.pop()
+            instructions.extend(generate_expression_ir(scope, expression.value))
+            deref = instructions.pop()
             assert isinstance(deref, DereferenceInstruction)
         case Dereference():
-            instrctions.extend(generate_expression_ir(scope, expression.value))
-            instrctions.append(DereferenceInstruction(get_expression_type(scope, expression)))
+            instructions.extend(generate_expression_ir(scope, expression.value))
+            instructions.append(DereferenceInstruction(get_expression_type(scope, expression), span=span))
         case Call():
             resolved = resolve_call(scope, expression)
             arguments = resolved.arguments
@@ -86,31 +89,32 @@ def generate_expression_ir(scope: Scope, expression: Expression):
 
             argument_types = []
             for arg in arguments:
-                instrctions.extend(generate_expression_ir(scope, arg))
+                instructions.extend(generate_expression_ir(scope, arg))
                 argument_types.append(get_expression_type(scope, arg))
-            instrctions.append(PushFunctionReference(
-                resolved.function, argument_types, tuple(resolved.type_arguments)
+            instructions.append(PushFunctionReference(
+                resolved.function, argument_types, tuple(resolved.type_arguments), span=expression.callee.span
             ))
-            instrctions.append(CallFunctionWithParamStacSize(argument_types))
+            instructions.append(CallFunctionWithParamStacSize(argument_types, span=span))
         case Identifier():
             declaration_scope, var_ = get_symbol(scope, expression.name)
-            if var_.local_id is None:
-                _local_id(declaration_scope, var_)
-            instrctions.append(placeLocalVariableAbsolutePointerOnStack(var_.local_id))
-            instrctions.append(DereferenceInstruction(get_expression_type(scope, expression)))
+            if not isinstance(var_, (TypedName, VarDecl)):
+                raise expression.error("Expected a variable or parameter")
+            local_id = _local_id(declaration_scope, var_)
+            instructions.append(placeLocalVariableAbsolutePointerOnStack(local_id, span=span))
+            instructions.append(DereferenceInstruction(get_expression_type(scope, expression), span=span))
         case FieldAccess():
-            instrctions.extend(generate_expression_ir(scope, expression.object))
+            instructions.extend(generate_expression_ir(scope, expression.object))
             owner, is_pointer = receiver_type(scope, expression.object)
             offset = AddOffset(
                 FieldOffset(owner, expression.field),
-                get_expression_type(scope, expression),
+                get_expression_type(scope, expression), span=span,
             )
             if is_pointer:
-                instrctions.append(offset)
-                instrctions.append(DereferenceInstruction(offset.new_size))
+                instructions.append(offset)
+                instructions.append(DereferenceInstruction(offset.new_size, span=span))
             else:
-                add_offset_under_deref(instrctions, offset)
-    return instrctions
+                add_offset_under_deref(instructions, offset)
+    return instructions
 
 
 def generate_block_ir(block: Block):
@@ -121,40 +125,41 @@ def generate_block_ir(block: Block):
 
 
 def generate_statement_ir(scope: Scope, statement: Statement):
+    span = statement.span
     match statement:
         case VarDecl(initializer=value):
             local_id = _local_id(scope, statement)
             if value is None:
                 if statement.type is None:
                     raise statement.error("Expected a local type or initializer")
-                return [DeclareLocal(local_id, statement.type)]
+                return [DeclareLocal(local_id, statement.type, span=span)]
             value_type = get_expression_type(scope, value)
             local_type = statement.type or value_type
             return [
-                DeclareLocal(local_id, local_type),
-                placeLocalVariableAbsolutePointerOnStack(local_id),
+                DeclareLocal(local_id, local_type, span=span),
+                placeLocalVariableAbsolutePointerOnStack(local_id, span=span),
                 *generate_expression_ir(scope, value),
-                Store(local_type, value_type),
+                Store(local_type, value_type, span=span),
             ]
         case Assignment(target=target, value=value):
             if not _is_addressable(scope, target):
                 raise target.error("Assignment target has no address")
-            instructions = generate_expression_ir(scope, AddressOf(target))
+            instructions = generate_expression_ir(scope, AddressOf(target, span=target.span))
             instructions.extend(generate_expression_ir(scope, value))
-            instructions.append(Store(get_expression_type(scope, target), get_expression_type(scope, value)))
+            instructions.append(Store(get_expression_type(scope, target), get_expression_type(scope, value), span=span))
             return instructions
         case While(condition=condition, body=body):
-            head, done = Label(), Label()
+            head, done = Label(span=span), Label(span=span)
             return [
                 head,
                 *generate_expression_ir(scope, condition),
-                JumpIfZero(done),
+                JumpIfZero(done, span=condition.span),
                 *generate_block_ir(body),
-                Jump(head),
+                Jump(head, span=span),
                 done,
             ]
         case If():
-            done = Label()
+            done = Label(span=span)
             instructions = []
             branches = list(statement.branches())
             for index, (condition, body) in enumerate(branches):
@@ -162,25 +167,25 @@ def generate_statement_ir(scope: Scope, statement: Statement):
                     instructions.extend(generate_block_ir(body))
                     continue
                 last = index == len(branches) - 1
-                otherwise = done if last else Label()
+                otherwise = done if last else Label(span=condition.span)
                 instructions.extend(generate_expression_ir(scope, condition))
-                instructions.append(JumpIfZero(otherwise))
+                instructions.append(JumpIfZero(otherwise, span=condition.span))
                 instructions.extend(generate_block_ir(body))
                 if not last:
-                    instructions.extend([Jump(done), otherwise])
+                    instructions.extend([Jump(done, span=span), otherwise])
             instructions.append(done)
             return instructions
         case Return(value=None):
-            return [ReturnInstruction(None)]
-        case Return(value=value):
+            return [ReturnInstruction(None, span=span)]
+        case Return(value=value) if value is not None:
             instructions = generate_expression_ir(scope, value)
-            instructions.append(ReturnInstruction(get_expression_type(scope, value)))
+            instructions.append(ReturnInstruction(get_expression_type(scope, value), span=span))
             return instructions
         case ExpressionStmt(expression=expression):
             instructions = generate_expression_ir(scope, expression)
             result_type = get_expression_type(scope, expression)
             if expand_type(scope, result_type).name != "void":
-                instructions.append(DiscardValue(result_type))
+                instructions.append(DiscardValue(result_type, span=span))
             return instructions
         case _:
             raise NotImplementedError(f"Statement IR for {type(statement).__name__}")

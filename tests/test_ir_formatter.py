@@ -10,7 +10,7 @@ from parser import parse
 class IRFormatterTests(unittest.TestCase):
     def test_source_link_opens_statement_in_cursor(self):
         fn = parse("function main() {\n    a := 1\n}", "/my project/main.code").get_declaration("main")
-        args = fn, [ir.LoadConstant(1)], {0: fn.body.statements[0]}
+        args = fn, [ir.LoadConstant(1, span=fn.body.statements[0].span)]
         plain = format_ir(*args)
         self.assertIn("// main.code:2  a := 1", plain)
         self.assertNotIn("\033", plain)
@@ -23,8 +23,8 @@ class IRFormatterTests(unittest.TestCase):
         head, done = ir.Label(), ir.Label()
         code = [head, ir.LoadConstant(0), ir.JumpIfZero(done), ir.Jump(head),
                 done, ir.ReturnInstruction(None)]
-        plain = format_ir(fn, code, {})
-        colored = format_ir(fn, code, {}, color=True)
+        plain = format_ir(fn, code)
+        colored = format_ir(fn, code, color=True)
         self.assertIn("\033[", colored)
         self.assertEqual(re.sub(r"\033\[[0-9;]+m", "", colored), plain)
         self.assertIn("JumpIfZero(target=Label@4)", plain)
@@ -39,7 +39,7 @@ class IRFormatterTests(unittest.TestCase):
         code = [ir.LoadConstant("a\nb"), ir.PushFunctionReference(fn, [ref], (ref,)),
                 ir.CallFunctionWithParamStacSize([ref]), ir.DiscardValue(ref),
                 ir.ReturnInstruction(ref)]
-        plain = format_ir(fn, code, {})
+        plain = format_ir(fn, code)
         self.assertIn(r'"a\nb"', plain)
         self.assertIn("PushFunctionReference(callee=show, arguments=[Box[int]], type_arguments=(Box[int],))", plain)
         self.assertIn("CallFunctionWithParamStacSize(size=[Box[int]])", plain)

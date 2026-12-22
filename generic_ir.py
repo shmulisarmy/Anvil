@@ -1,115 +1,116 @@
-from dataclasses import dataclass
-from typing import TypeAlias
+from dataclasses import dataclass, field
 
-from ast_nodes import FunctionDecl, MethodSignature, TypeRef
+from ast_nodes import FunctionDecl, MethodSignature, Type, TypeRef
+from diagnostics import SourceRange
+
+
+@dataclass(eq=False)
+class LocatedInstruction:
+    # Keep label identity and ignore source metadata in instruction comparisons.
+    span: SourceRange | None = field(default=None, kw_only=True, repr=False, compare=False)
 
 
 @dataclass
-class LoadConstant:
-    value: str|int
+class LoadConstant(LocatedInstruction):
+    value: str | int
 
 
 @dataclass
-class BinaryOperation:
+class BinaryOperation[T: (TypeRef, Type)](LocatedInstruction):
     operator: str
-    left_type: TypeRef
-    right_type: TypeRef
+    left_type: T
+    right_type: T
 
 
 @dataclass
-class DereferenceInstruction:
-    type: TypeRef
-    
+class DereferenceInstruction[T: (TypeRef, Type)](LocatedInstruction):
+    type: T
 
 
 @dataclass
-class FieldOffset():
-    obejct_type: TypeRef
+class FieldOffset[T: (TypeRef, Type)]:
+    obejct_type: T
     field_name: str
 
 
 @dataclass
-class AddOffset:
-    amount: FieldOffset
-    new_size: TypeRef
-
-    
-
-
+class AddOffset[T: (TypeRef, Type)](LocatedInstruction):
+    amount: FieldOffset[T]
+    new_size: T
 
 
 @dataclass
-class PushFunctionReference:
+class PushFunctionReference[T: (TypeRef, Type)](LocatedInstruction):
     callee: FunctionDecl | MethodSignature
-    arguments: list[TypeRef]
-    type_arguments: tuple[TypeRef, ...]
-
-    
-@dataclass
-class CallFunctionWithParamStacSize:
-    size: list[TypeRef]
-    
+    arguments: list[T]
+    type_arguments: tuple[T, ...]
 
 
 @dataclass
-class placeLocalVariableAbsolutePointerOnStack:
+class CallFunctionWithParamStacSize[T: (TypeRef, Type)](LocatedInstruction):
+    size: list[T]
+
+
+@dataclass
+class placeLocalVariableAbsolutePointerOnStack(LocatedInstruction):
     local_variable_id: int
 
-    
 
 @dataclass
-class ReturnInstruction:
-    value_type: TypeRef | None
+class ReturnInstruction[T: (TypeRef, Type)](LocatedInstruction):
+    value_type: T | None
 
 
 @dataclass
-class DiscardValue:
-    type: TypeRef
+class DiscardValue[T: (TypeRef, Type)](LocatedInstruction):
+    type: T
 
 
-class Label:
+class Label(LocatedInstruction):
     """A zero-width jump target identified by object identity."""
 
 
 @dataclass
-class Jump:
+class Jump(LocatedInstruction):
     target: Label
 
 
 @dataclass
-class JumpIfZero:
+class JumpIfZero(LocatedInstruction):
     """Pop the condition on either path."""
     target: Label
 
 
 @dataclass
-class DeclareLocal:
+class DeclareLocal[T: (TypeRef, Type)](LocatedInstruction):
     """Frame metadata only. Executing a loop does not allocate another slot."""
     local_id: int
-    type: TypeRef
+    type: T
 
 
 @dataclass
-class Store:
+class Store[T: (TypeRef, Type)](LocatedInstruction):
     """Consume a destination pointer followed by a value."""
-    target_type: TypeRef
-    value_type: TypeRef
+    target_type: T
+    value_type: T
 
 
-
-GenericInstruction: TypeAlias = (
+type Instruction[T: (TypeRef, Type)] = (
     LoadConstant
-    | BinaryOperation
-    | DereferenceInstruction
-    | AddOffset
-    | PushFunctionReference
-    | CallFunctionWithParamStacSize
+    | BinaryOperation[T]
+    | DereferenceInstruction[T]
+    | AddOffset[T]
+    | PushFunctionReference[T]
+    | CallFunctionWithParamStacSize[T]
     | placeLocalVariableAbsolutePointerOnStack
-    | ReturnInstruction
-    | DiscardValue
+    | ReturnInstruction[T]
+    | DiscardValue[T]
     | Label
     | Jump
     | JumpIfZero
-    | DeclareLocal
-    | Store
+    | DeclareLocal[T]
+    | Store[T]
 )
+
+GenericInstruction = Instruction[TypeRef]
+ConcreteInstruction = Instruction[Type]
