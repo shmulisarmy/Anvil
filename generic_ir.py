@@ -4,6 +4,9 @@ from ast_nodes import FunctionDecl, MethodSignature, Type, TypeRef
 from diagnostics import SourceRange
 
 
+type FunctionId = int
+
+
 @dataclass(eq=False)
 class LocatedInstruction:
     # Keep label identity and ignore source metadata in instruction comparisons.
@@ -20,10 +23,11 @@ class BinaryOperation[T: (TypeRef, Type)](LocatedInstruction):
     operator: str
     left_type: T
     right_type: T
+    function_id: FunctionId | None = field(default=None, kw_only=True)
 
 
 @dataclass
-class DereferenceInstruction[T: (TypeRef, Type)](LocatedInstruction):
+class DereferenceInstruction[T: (TypeRef, Type, int)](LocatedInstruction):
     type: T
 
 
@@ -34,21 +38,27 @@ class FieldOffset[T: (TypeRef, Type)]:
 
 
 @dataclass
-class AddOffset[T: (TypeRef, Type)](LocatedInstruction):
-    amount: FieldOffset[T]
+class AddOffset[T: (TypeRef, Type, int), Amount: FieldOffset | int](LocatedInstruction):
+    amount: Amount
     new_size: T
 
 
 @dataclass
 class PushFunctionReference[T: (TypeRef, Type)](LocatedInstruction):
     callee: FunctionDecl | MethodSignature
-    arguments: list[T]
     type_arguments: tuple[T, ...]
+    function_id: FunctionId | None = field(default=None, kw_only=True)
 
 
 @dataclass
-class CallFunctionWithParamStacSize[T: (TypeRef, Type)](LocatedInstruction):
-    size: list[T]
+class PushMethodReference[T: (TypeRef, Type)](PushFunctionReference[T]):
+    """A signature needs its receiver type to identify the implementation."""
+    receiver_type: T
+
+
+@dataclass
+class CallFunctionWithParamStacSize[T: list | int](LocatedInstruction):
+    size: T
 
 
 @dataclass
@@ -57,12 +67,17 @@ class placeLocalVariableAbsolutePointerOnStack(LocatedInstruction):
 
 
 @dataclass
-class ReturnInstruction[T: (TypeRef, Type)](LocatedInstruction):
+class PushLocalPointer(LocatedInstruction):
+    offset: int
+
+
+@dataclass
+class ReturnInstruction[T: (TypeRef, Type, int)](LocatedInstruction):
     value_type: T | None
 
 
 @dataclass
-class DiscardValue[T: (TypeRef, Type)](LocatedInstruction):
+class DiscardValue[T: (TypeRef, Type, int)](LocatedInstruction):
     type: T
 
 
@@ -89,28 +104,43 @@ class DeclareLocal[T: (TypeRef, Type)](LocatedInstruction):
 
 
 @dataclass
-class Store[T: (TypeRef, Type)](LocatedInstruction):
+class Store[T: (TypeRef, Type, int)](LocatedInstruction):
     """Consume a destination pointer followed by a value."""
     target_type: T
     value_type: T
 
 
+type MemoryInstruction[T: (TypeRef, Type, int)] = (
+    DereferenceInstruction[T] | ReturnInstruction[T] | DiscardValue[T] | Store[T]
+)
+
 type Instruction[T: (TypeRef, Type)] = (
     LoadConstant
     | BinaryOperation[T]
-    | DereferenceInstruction[T]
-    | AddOffset[T]
+    | MemoryInstruction[T]
+    | AddOffset[T, FieldOffset[T]]
     | PushFunctionReference[T]
-    | CallFunctionWithParamStacSize[T]
+    | CallFunctionWithParamStacSize[list[T]]
     | placeLocalVariableAbsolutePointerOnStack
-    | ReturnInstruction[T]
-    | DiscardValue[T]
     | Label
     | Jump
     | JumpIfZero
     | DeclareLocal[T]
-    | Store[T]
 )
 
 GenericInstruction = Instruction[TypeRef]
 ConcreteInstruction = Instruction[Type]
+
+# Operators and function references still need concrete types for dispatch.
+type SizedInstruction = (
+    LoadConstant
+    | BinaryOperation[Type]
+    | MemoryInstruction[int]
+    | AddOffset[int, int]
+    | PushFunctionReference[Type]
+    | CallFunctionWithParamStacSize[int]
+    | PushLocalPointer
+    | Label
+    | Jump
+    | JumpIfZero
+)

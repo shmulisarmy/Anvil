@@ -13,8 +13,9 @@ from ast_nodes import (
 from formatter import Formatter
 
 
-def format_ir(function: FunctionDecl, code: list[ir.GenericInstruction] | list[ir.ConcreteInstruction],
-              *, color: bool = False,
+def format_ir(function: FunctionDecl,
+              code: list[ir.GenericInstruction] | list[ir.ConcreteInstruction] | list[ir.SizedInstruction],
+              *, color: bool = False, function_id: ir.FunctionId | None = None,
               type_arguments: tuple[Type, ...] = ()) -> str:
     fmt = Formatter(color=color)
     paint, type_ref = fmt.paint, fmt.type_ref
@@ -26,7 +27,7 @@ def format_ir(function: FunctionDecl, code: list[ir.GenericInstruction] | list[i
                 return "1;35"
             case ir.PushFunctionReference() | ir.CallFunctionWithParamStacSize():
                 return "1;34"
-            case ir.DeclareLocal() | ir.placeLocalVariableAbsolutePointerOnStack():
+            case ir.DeclareLocal() | ir.placeLocalVariableAbsolutePointerOnStack() | ir.PushLocalPointer():
                 return "1;33"
             case ir.Store() | ir.LoadConstant():
                 return "1;32"
@@ -67,11 +68,14 @@ def format_ir(function: FunctionDecl, code: list[ir.GenericInstruction] | list[i
             case _:
                 name = paint(type(value).__name__, style(value))
                 args = [paint(f.name + "=", "2") + render(getattr(value, f.name))
-                        for f in fields(value) if f.repr]
+                        for f in fields(value) if f.repr
+                        and (f.name != "function_id" or value.function_id is not None)]
                 return name + "(" + ", ".join(args) + ")"
 
     width = max(3, len(str(len(code) - 1)))
     header = paint("IR  ", "1;36") + render(function) + type_args(type_arguments) + "()"
+    if function_id is not None:
+        header += paint(f"  function_id={function_id}", "33")
     detail = "builtin" if function.is_builtin else f"{len(code)} entries"
     lines = [header + paint(f"    {detail}", "2")]
     previous_line = None

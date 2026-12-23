@@ -5,7 +5,7 @@ import generic_ir as ir
 from ast_nodes import INT, STRING, VOID, ClassType, PointerType, TypeRef, UnionType
 from diagnostics import SourceError
 from ir_formatter import format_ir
-from lower_ir import lower_program
+from lower_ir import LocalVariable, lower_program
 from parser import parse
 from type_checker import check_program
 
@@ -17,6 +17,68 @@ def lower(source):
 
 
 class LowerIRTests(unittest.TestCase):
+    def test_function_ids_identify_concrete_instances(self):
+        source = """
+            interface Addable { __add__(other Self) Self }
+            class Person {
+                age int
+                __add__(other Person) Person { return other }
+            }
+            type P = Person
+            function add[T: Addable](a T, b T) T { return a + b }
+            function main() {
+                p := Person{23}
+                add(1, 2)
+                add(p, p)
+                add[P](p, p)
+                add(3, 4)
+            }
+        """
+        for _ in range(2):
+            functions = lower(source)
+            self.assertEqual([f.function_id for f in functions], [0, 1, 2, 3])
+            main, integers, people, overload = functions
+            self.assertIs(integers.declaration, people.declaration)
+            self.assertEqual(integers.type_arguments, (INT,))
+            self.assertEqual(people.type_arguments[0].declaration.name, "Person")
+            for code in (main.instructions, main.sized_instructions):
+                self.assertEqual([op.function_id for op in code
+                                  if isinstance(op, ir.PushFunctionReference)], [1, 2, 2, 1])
+            self.assertEqual(overload.declaration.name, "__add__")
+            for fn, expected in [(integers, None), (people, overload.function_id)]:
+                op, = [i for i in fn.sized_instructions if isinstance(i, ir.BinaryOperation)]
+                self.assertEqual(op.function_id, expected)
+
+    def test_parameters_reserve_slots_before_body_locals(self):
+        main, numbers, strings = lower("""
+            class Box[T: any] {
+                value T
+                ready bool
+            }
+            function use[T: any](unused Box[T], count int) {
+                while count > 0 {
+                    saved := &count
+                    count = count - 1
+                }
+            }
+            function main() {
+                n := 2
+                use(Box[int]{1, n > 0}, n)
+                use(Box[string]{"hi", n > 0}, n)
+            }
+        """)
+        self.assertEqual(main.local_variables, {0: LocalVariable(0, 1)})
+        for fn, size in [(numbers, 2), (strings, 5)]:
+            self.assertEqual(fn.local_variables, {
+                0: LocalVariable(0, size),
+                1: LocalVariable(size, 1),
+                2: LocalVariable(size + 1, 2),
+            })
+            self.assertEqual(fn.frame_size, size + 3)
+            for op in fn.instructions:
+                if isinstance(op, ir.placeLocalVariableAbsolutePointerOnStack):
+                    self.assertIn(op.local_variable_id, fn.local_variables)
+
     def test_fifo_transitive_calls_recursion_and_alias_deduplication(self):
         instances = lower("""
             type Number = int
@@ -43,10 +105,14 @@ class LowerIRTests(unittest.TestCase):
             self.assertEqual(i.return_type, VOID)
             self.assertEqual(i.instructions[1], ir.DereferenceInstruction(t))
             self.assertEqual(i.instructions[2].type_arguments, (t,))
-            self.assertEqual(i.instructions[2].arguments, [t])
+            self.assertIsInstance(i.instructions[2], ir.PushFunctionReference)
             self.assertEqual(i.instructions[3], ir.CallFunctionWithParamStacSize([t]))
             self.assertEqual(i.declaration.parameters[0].type, TypeRef("T"))
         self.assertEqual(instances[-1].instructions, [])
+        recursive, = [op for op in instances[2].sized_instructions
+                      if isinstance(op, ir.PushFunctionReference)]
+        self.assertEqual(recursive.function_id, instances[2].function_id)
+        self.assertEqual(instances[-1].local_variables, {0: LocalVariable(0, 4)})
 
     def test_nested_fields_method_parameters_and_local_types(self):
         main, method, echo = lower("""
@@ -67,6 +133,12 @@ class LowerIRTests(unittest.TestCase):
         box = ClassType(method.declaration.parent_scope, [INT])
         self.assertEqual(method.type_arguments, (INT, STRING))
         self.assertEqual(method.parameter_types, (PointerType(box), STRING))
+        self.assertEqual(method.local_variables, {
+            0: LocalVariable(0, 2),  # this
+            1: LocalVariable(2, 4),  # other
+            2: LocalVariable(6, 2),  # saved
+        })
+        self.assertEqual(method.frame_size, 8)
         self.assertEqual(method.return_type, PointerType(INT))
         self.assertEqual(echo.type_arguments, (STRING,))
         self.assertIn(ir.DeclareLocal(2, PointerType(INT)), method.instructions)
@@ -109,10 +181,13 @@ class LowerIRTests(unittest.TestCase):
         self.assertEqual([i.type_arguments for i in adds], [(counter,), (INT,), (STRING,)])
         for i in adds:
             t, = i.type_arguments
-            self.assertIn(ir.BinaryOperation("+", t, t), i.instructions)
+            function_id = overload.function_id if t == counter else None
+            self.assertIn(ir.BinaryOperation("+", t, t, function_id=function_id), i.instructions)
         speakers = lower((examples / "speaker.code").read_text())
         self.assertEqual([i.declaration.name for i in speakers],
                          ["main", "introduce", "speak", "name", "print"])
+        self.assertEqual([op.function_id for op in speakers[1].sized_instructions
+                          if isinstance(op, ir.PushMethodReference)], [2, 3])
 
     def test_main_cannot_be_generic(self):
         with self.assertRaisesRegex(SourceError, "main cannot be generic"):

@@ -164,6 +164,7 @@ def specialize(signature: MethodSignature, bindings: dict[str, TypeRef]) -> Meth
 
 
 def method_signature(scope: Scope, owner: TypeRef, name: str) -> MethodSignature | None:
+    
     owner = expand_type(scope, owner)
     bound = bound_for(scope, owner.name)
     if bound:

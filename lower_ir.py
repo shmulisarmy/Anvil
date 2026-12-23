@@ -1,4 +1,4 @@
-"""Specialize reachable functions without changing the stack instruction set."""
+"""Specialize reachable functions, discover callees, then lay out stack slots."""
 
 from collections import deque
 from collections.abc import Callable, Iterator
@@ -7,7 +7,7 @@ from typing import TypeAlias, cast
 
 import generic_ir as ir
 from ast_nodes import (
-    BuiltinType, ClassType, FunctionDecl, GenericParameter, MethodSignature,
+    BuiltinType, ClassDecl, ClassType, FunctionDecl, GenericParameter, MethodSignature,
     PointerType, Type, TypeRef, UnionType,
 )
 from compile import OPERATORS, function_result
@@ -21,20 +21,34 @@ type TypeKey = (
     | tuple[type[PointerType], TypeKey]
     | tuple[type[UnionType], tuple[TypeKey, ...]]
 )
-type FunctionInstance = tuple[FunctionDecl, tuple[Type, ...]]
+type CallSite = ir.PushFunctionReference[Type] | ir.BinaryOperation[Type]
 type Operand[T: (TypeRef, Type)] = (
     T | ir.FieldOffset[T] | list[Operand[T]] | tuple[Operand[T], ...]
     | ir.Label | FunctionDecl | MethodSignature | str | int | None
 )
 
 
+@dataclass(frozen=True)
+class LocalVariable:
+    offset: int
+    size: int
+
+
 @dataclass
-class LoweredFunction:
+class SpecializedFunction:
     declaration: FunctionDecl
     type_arguments: tuple[Type, ...]
     parameter_types: tuple[Type, ...]
     return_type: Type
     instructions: list[ir.ConcreteInstruction]
+
+
+@dataclass
+class LoweredFunction(SpecializedFunction):
+    sized_instructions: list[ir.SizedInstruction]
+    local_variables: dict[int, LocalVariable]
+    frame_size: int
+    function_id: ir.FunctionId | None = None
 
 
 def _type_key(t: Type) -> TypeKey:
@@ -52,14 +66,59 @@ def _type_key(t: Type) -> TypeKey:
             raise ValueError(f"Unresolved type parameter {name}")
 
 
-def specialize_function(fn: FunctionDecl, args: tuple[Type, ...],
-                        code: list[ir.GenericInstruction]) -> LoweredFunction:
+def _bindings(declaration: FunctionDecl | ClassDecl,
+              args: tuple[Type, ...]) -> dict[GenericParameter, Type]:
     bindings: dict[GenericParameter, Type] = {}
-    for name, actual in zip(fn.type_parameters, args, strict=True):
-        parameter = resolve_type_reference(fn, TypeRef(name))
+    for name, actual in zip(declaration.type_parameters, args, strict=True):
+        parameter = resolve_type_reference(declaration, TypeRef(name))
         if not isinstance(parameter, GenericParameter):
-            raise fn.error(f"Expected a generic parameter for '{name}'")
+            raise declaration.error(f"Expected a generic parameter for '{name}'")
         bindings[parameter] = actual
+    return bindings
+
+
+def _field_types(owner: ClassType) -> Iterator[tuple[str, Type]]:
+    cls = owner.declaration
+    bindings = _bindings(cls, tuple(owner.arguments))
+    for field in cls.fields:
+        yield field.name, resolve_type_reference(cls, field.type, bindings)
+
+
+def get_field_offset(field: ir.FieldOffset[Type]) -> int:
+    owner = field.obejct_type
+    if not isinstance(owner, ClassType):
+        raise ValueError("Field offsets require a concrete class")
+    offset = 0
+    for name, t in _field_types(owner):
+        if name == field.field_name:
+            return offset
+        offset += get_size(t)
+    raise owner.declaration.error(f"Unknown field '{field.field_name}'")
+
+
+def get_size(t: Type) -> int:
+    """Number of inline slots. A pointer never includes the pointed-to storage."""
+    match t:
+        case BuiltinType("void"):
+            return 0
+        case BuiltinType("int" | "bool"):
+            return 1
+        case PointerType():
+            return 2
+        case BuiltinType("string"):
+            return 4  # length, capacity, address, heap flag
+        case UnionType(members):
+            # Reserve one slot for the active member's concrete Type. IR doesn't write it yet.
+            return 1 + max(map(get_size, members), default=0)
+        case ClassType():
+            return sum(get_size(field_type) for _, field_type in _field_types(t))
+        case _:
+            raise ValueError(f"Cannot size unresolved or unsupported type {t}")
+
+
+def specialize_function(fn: FunctionDecl, args: tuple[Type, ...],
+                        code: list[ir.GenericInstruction]) -> SpecializedFunction:
+    bindings = _bindings(fn, args)
 
     def resolve(ref: TypeRef) -> Type:
         return resolve_type_reference(fn, ref, bindings)
@@ -90,20 +149,64 @@ def specialize_function(fn: FunctionDecl, args: tuple[Type, ...],
         else:
             # The same dataclass constructor now receives Type fields instead of TypeRef.
             constructor = cast(Callable[..., ir.ConcreteInstruction], type(op))
-            instructions.append(constructor(span=op.span, **{
+            concrete = constructor(span=op.span, **{
                 field.name: operand(getattr(op, field.name)) for field in fields(op) if field.name != "span"
-            }))
-    return LoweredFunction(fn, args, tuple(resolve(p.type) for p in fn.parameters),
-                           resolve(function_result(fn)), instructions)
+            })
+            instructions.append(concrete)
+    parameter_types = tuple(resolve(p.type) for p in fn.parameters)
+    return SpecializedFunction(fn, args, parameter_types, resolve(function_result(fn)), instructions)
 
 
-def _callees(code: list[ir.ConcreteInstruction]) -> Iterator[FunctionInstance]:
+def lower_to_sizes(instance: SpecializedFunction) -> LoweredFunction:
+    """Allocate the frame and translate memory operands into slot counts and offsets."""
+    local_variables: dict[int, LocalVariable] = {}
+    frame_size = 0
+
+    def reserve(local_id: int, t: Type) -> None:
+        nonlocal frame_size
+        size = get_size(t)
+        local_variables[local_id] = LocalVariable(frame_size, size)
+        frame_size += size
+
+    fn = instance.declaration
+    for parameter, t in zip(fn.parameters, instance.parameter_types, strict=True):
+        assert parameter.local_id is not None
+        reserve(parameter.local_id, t)
+
+    sized: list[ir.SizedInstruction] = []
+    for op in instance.instructions:
+        match op:
+            case ir.DeclareLocal(local_id, t):
+                reserve(local_id, t)
+            case ir.placeLocalVariableAbsolutePointerOnStack(local_id):
+                sized.append(ir.PushLocalPointer(local_variables[local_id].offset, span=op.span))
+            case ir.DereferenceInstruction(t):
+                sized.append(ir.DereferenceInstruction(get_size(t), span=op.span))
+            case ir.AddOffset(field, t):
+                sized.append(ir.AddOffset(get_field_offset(field), get_size(t), span=op.span))
+            case ir.Store(target, value):
+                sized.append(ir.Store(get_size(target), get_size(value), span=op.span))
+            case ir.ReturnInstruction(value):
+                size = 0 if value is None else get_size(value)
+                sized.append(ir.ReturnInstruction(size, span=op.span))
+            case ir.DiscardValue(t):
+                sized.append(ir.DiscardValue(get_size(t), span=op.span))
+            case ir.CallFunctionWithParamStacSize(arguments):
+                sized.append(ir.CallFunctionWithParamStacSize(sum(map(get_size, arguments)), span=op.span))
+            case _:
+                sized.append(op)
+
+    return LoweredFunction(fn, instance.type_arguments, instance.parameter_types,
+                           instance.return_type, instance.instructions, sized, local_variables, frame_size)
+
+
+def _callees(code: list[ir.ConcreteInstruction]) -> Iterator[tuple[CallSite, FunctionDecl, tuple[Type, ...]]]:
     for op in code:
         match op:
-            case ir.PushFunctionReference(FunctionDecl() as fn, _, args):
-                yield fn, args
+            case ir.PushFunctionReference(FunctionDecl() as fn, args):
+                yield op, fn, args
                 continue
-            case ir.PushFunctionReference(MethodSignature(name), [owner, *_]):
+            case ir.PushMethodReference(MethodSignature(name), _, owner):
                 if isinstance(owner, PointerType):
                     owner = owner.pointsTo
             case ir.BinaryOperation(operator, owner, _):
@@ -116,7 +219,7 @@ def _callees(code: list[ir.ConcreteInstruction]) -> Iterator[FunctionInstance]:
             method = owner.declaration.get_method(name)
             if method is None:
                 raise owner.declaration.error(f"Missing method '{name}' on {owner.declaration.name}")
-            yield method, tuple(owner.arguments)
+            yield op, method, tuple(owner.arguments)
 
 
 # Python's id() for a FunctionDecl.
@@ -128,12 +231,12 @@ def lower_program(main: FunctionDecl) -> list[LoweredFunction]:
     if main.type_parameters:
         raise main.error("main cannot be generic")
 
-    queue: deque[FunctionInstance] = deque()
-    seen: set[tuple[FunctionDeclId, tuple[TypeKey, ...]]] = set()
+    queue: deque[tuple[ir.FunctionId, FunctionDecl, tuple[Type, ...]]] = deque()
+    function_ids: dict[tuple[FunctionDeclId, tuple[TypeKey, ...]], ir.FunctionId] = {}
     templates: dict[FunctionDeclId, list[ir.GenericInstruction]] = {}
     result: list[LoweredFunction] = []
 
-    def enqueue(fn: FunctionDecl, args: tuple[Type, ...]) -> None:
+    def enqueue(fn: FunctionDecl, args: tuple[Type, ...]) -> ir.FunctionId:
         try:
             key = (id(fn), tuple(map(_type_key, args)))
         except RecursionError:
@@ -141,18 +244,24 @@ def lower_program(main: FunctionDecl) -> list[LoweredFunction]:
                 f"Type arguments for '{fn.name}' are nested too deeply. "
                 "Check for recursive calls that keep growing the type."
             ) from None
-        if key not in seen:
-            seen.add(key)
-            queue.append((fn, args))
+        if key not in function_ids:
+            # FIFO order makes each ID the index of its body in the result.
+            function_id = len(function_ids)
+            function_ids[key] = function_id
+            queue.append((function_id, fn, args))
+        return function_ids[key]
 
     enqueue(main, ())
     while queue:
-        fn, args = queue.popleft()
-        fn_id: FunctionDeclId = id(fn)
-        if fn_id not in templates:
-            templates[fn_id] = generate_block_ir(fn.body)
-        instance = specialize_function(fn, args, templates[fn_id])
-        result.append(instance)
-        for callee, type_arguments in _callees(instance.instructions):
-            enqueue(callee, type_arguments)
+        function_id, fn, args = queue.popleft()
+        declaration_id: FunctionDeclId = id(fn)
+        if declaration_id not in templates:
+            templates[declaration_id] = generate_block_ir(fn.body)
+        instance = specialize_function(fn, args, templates[declaration_id])
+        for site, callee, type_arguments in _callees(instance.instructions):
+            site.function_id = enqueue(callee, type_arguments)
+        lowered = lower_to_sizes(instance)
+        lowered.function_id = function_id
+        result.append(lowered)
+
     return result

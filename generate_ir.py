@@ -9,7 +9,7 @@ from compile import (
 from generic_ir import (
     AddOffset, BinaryOperation, CallFunctionWithParamStacSize, DeclareLocal,
     DereferenceInstruction, DiscardValue, FieldOffset, Jump, JumpIfZero, Label,
-    LoadConstant, PushFunctionReference, ReturnInstruction, Store,
+    LoadConstant, PushFunctionReference, PushMethodReference, ReturnInstruction, Store,
     placeLocalVariableAbsolutePointerOnStack,
 )
 from type_checker import _is_addressable
@@ -91,9 +91,15 @@ def generate_expression_ir(scope: Scope, expression: Expression):
             for arg in arguments:
                 instructions.extend(generate_expression_ir(scope, arg))
                 argument_types.append(get_expression_type(scope, arg))
-            instructions.append(PushFunctionReference(
-                resolved.function, argument_types, tuple(resolved.type_arguments), span=expression.callee.span
-            ))
+            type_arguments = tuple(resolved.type_arguments)
+            if isinstance(resolved.function, MethodSignature):
+                instructions.append(PushMethodReference(
+                    resolved.function, type_arguments, argument_types[0], span=expression.callee.span
+                ))
+            else:
+                instructions.append(PushFunctionReference(
+                    resolved.function, type_arguments, span=expression.callee.span
+                ))
             instructions.append(CallFunctionWithParamStacSize(argument_types, span=span))
         case Identifier():
             declaration_scope, var_ = get_symbol(scope, expression.name)

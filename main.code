@@ -1,49 +1,76 @@
-function new[T: any](item T)pointer[T]{
-    !!Builtin
+interface Addable{
+    __add__(other Self) Self
+}
+function generic_add[T: Addable](a T, b T) T{
+    return a + b
 }
 
-function delete[T: any](p pointer[T]){
-    !!Builtin
-}
-
-function print[T: any](vale T){
-    !!Builtin
+function add(a int, b int) int{
+    return a + b
 }
 
 
-class Person[T: any]{
-    name string
+class Person{
+    id union[int, pointer[Person]]
     age int
 
+    __add__(other Self) Self {
+        return *this
+    }
+}
 
 
-    speak(v T){
-        print(this.name)
-        print(" is speaing")
+class Car[GasKind:any]{
+    milage int
+    gas GasKind
+
+    __add__(other Self) Self {
+        return *this
     }
 }
 
 
 
 
+interface Thing{
+    __add__(item T) Self
 
-
-function add(a int, b int){
-    return a+b
 }
 
+function retrns_nion()union[int, Person]{
+    return 1
+}
 
-function main(){
-   
-    p := Person[string]{"shmli", 23}
-    p2 := Person[int]{"shmli", 23}
-    v := p.name
-    p.speak("")
-    p2.speak(1)
+type U = union[int, Person]
+function takes_union[T:any](u union[int, T]){
 
-     i := 0
-    while i < 10{
-        print(i)
-        i = i+1
+}
+
+function takes_double_union(u union[union[int, string]]){
+
+}
+
+function main() {
+    p := Person{1, 23}
+    pp := &p
+    age := p.age
+    add(1, 2)
+    generic_add(1, 2)
+    generic_add(p, p)
+    pp.age
+    u := retrns_nion()
+    c := Car{
+        milage: 1,
+        gas: 1
     }
+    bigger_u union[Person, int, Car[int]] = u
+    takes_union[Person](p)
+    takes_union[union[Person, string]](p)
+    u = Person{3, 23}
+
 }
+
+
+
+
+

@@ -36,11 +36,11 @@ class IRFormatterTests(unittest.TestCase):
     def test_compact_calls_and_escaped_strings(self):
         fn = FunctionDecl("show", {}, [], None, Block([]))
         ref = TypeRef("Box", [TypeRef("int")])
-        code = [ir.LoadConstant("a\nb"), ir.PushFunctionReference(fn, [ref], (ref,)),
+        code = [ir.LoadConstant("a\nb"), ir.PushFunctionReference(fn, (ref,)),
                 ir.CallFunctionWithParamStacSize([ref]), ir.DiscardValue(ref),
                 ir.ReturnInstruction(ref)]
         plain = format_ir(fn, code)
         self.assertIn(r'"a\nb"', plain)
-        self.assertIn("PushFunctionReference(callee=show, arguments=[Box[int]], type_arguments=(Box[int],))", plain)
+        self.assertIn("PushFunctionReference(callee=show, type_arguments=(Box[int],))", plain)
         self.assertIn("CallFunctionWithParamStacSize(size=[Box[int]])", plain)
         self.assertNotIn("FunctionDecl", plain)

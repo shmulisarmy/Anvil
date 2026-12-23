@@ -117,7 +117,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
         types = [self.int_type, string]
         self.assertEqual(generate_expression_ir(Program([fn]), call), [
             ir.LoadConstant(3), ir.LoadConstant("count"),
-            ir.PushFunctionReference(fn, types, (self.int_type,)),
+            ir.PushFunctionReference(fn, (self.int_type,)),
             ir.CallFunctionWithParamStacSize(types),
         ])
 
@@ -143,7 +143,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
                     expected.append(ir.DereferenceInstruction(pointer))
                 expected.extend([
                     ir.LoadConstant(8),
-                    ir.PushFunctionReference(method, types, (u, self.int_type)),
+                    ir.PushFunctionReference(method, (u, self.int_type)),
                     ir.CallFunctionWithParamStacSize(types),
                 ])
                 self.assertEqual(generate_expression_ir(scope, call), expected)
@@ -155,7 +155,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
         types = [self.int_type, self.int_type]
         self.assertEqual(generate_expression_ir(self.scope, call), [
             ir.LoadConstant(7), ir.LoadConstant(2),
-            ir.PushFunctionReference(signature, types, ()),
+            ir.PushMethodReference(signature, (), self.int_type),
             ir.CallFunctionWithParamStacSize(types),
         ])
 
@@ -169,6 +169,6 @@ class GenerateExpressionIRTests(unittest.TestCase):
         self.assertEqual(generate_expression_ir(scope, call), [
             ir.placeLocalVariableAbsolutePointerOnStack(0),
             ir.DereferenceInstruction(pointer), ir.DereferenceInstruction(self.int_type),
-            ir.PushFunctionReference(fn, [self.int_type], (self.int_type,)),
+            ir.PushFunctionReference(fn, (self.int_type,)),
             ir.CallFunctionWithParamStacSize([self.int_type]),
         ])

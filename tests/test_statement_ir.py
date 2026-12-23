@@ -28,7 +28,7 @@ class GenerateStatementIRTests(unittest.TestCase):
         fn = FunctionDecl("run", {}, [], TypeRef("void"), Block([]))
         stmt = ExpressionStmt(Call(Identifier("run"), []))
         self.assertEqual(generate_statement_ir(Program([fn]), stmt), [
-            ir.PushFunctionReference(fn, [], ()), ir.CallFunctionWithParamStacSize([]),
+            ir.PushFunctionReference(fn, ()), ir.CallFunctionWithParamStacSize([]),
         ])
 
     def test_inferred_local_and_assignment(self):

@@ -38,8 +38,9 @@ try:
     print(output, flush=True)
     ir_color = sys.stderr.isatty() and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
     for instance in lowered:
-        listing = format_ir(instance.declaration, instance.instructions,
-                            color=ir_color, type_arguments=instance.type_arguments)
+        listing = format_ir(instance.declaration, instance.sized_instructions,
+                            color=ir_color, function_id=instance.function_id,
+                            type_arguments=instance.type_arguments)
         print("\n" + listing, file=sys.stderr)
 
 except SourceError as error:

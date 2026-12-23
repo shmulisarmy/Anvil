@@ -79,40 +79,45 @@ def check_return_paths(function: FunctionDecl) -> None:
 def check_program(program: Program, errors: list[SourceError] | None = None) -> None:
     prepare_generic_paths(program)
     for decl in program.iter_declarations():
-        if isinstance(decl, TypeAlias):
-            continue
-        if isinstance(decl, InterfaceDecl):
-            if decl.name == "any" and decl.methods:
-                raise decl.error("The 'any' interface must be empty")
-            seen = set()
-            for method in decl.methods:
-                if method.name in seen:
-                    raise method.error(f"Duplicate interface method '{method.name}'")
-                seen.add(method.name)
-                for param in method.parameters:
-                    _check_type(program, param.type, param.type)
-                _check_type(program, method.return_type, method.return_type)
-                _check_operator_signature(method, TypeRef("Self"))
-            continue
-        for constraint in decl.constraints.values():
-            interface_for(decl, constraint)
-        if isinstance(decl, ClassDecl):
-            for field in decl.fields:
-                _check_type(decl, field.type, field.type)
-        else:
-            for param in decl.parameters:
-                _check_type(decl, param.type, param.type)
-            result = function_result(decl)
-            _check_type(decl, result, result)
-            if isinstance(decl.parent_scope, ClassDecl):
-                _check_operator_signature(decl, decl.parameters[0].type.arguments[0])
-            check_block(decl.body, errors)
-            try:
-                check_return_paths(decl)
-            except SourceError as error:
-                if errors is None:
-                    raise
-                errors.append(error)
+        match decl:
+            case TypeAlias():
+                continue
+            case InterfaceDecl():
+                if decl.name == "any" and decl.methods:
+                    raise decl.error("The 'any' interface must be empty")
+                seen = set()
+                for method in decl.methods:
+                    if method.name in seen:
+                        raise method.error(f"Duplicate interface method '{method.name}'")
+                    seen.add(method.name)
+                    for param in method.parameters:
+                        _check_type(program, param.type, param.type)
+                    _check_type(program, method.return_type, method.return_type)
+                    _check_operator_signature(method, TypeRef("Self"))
+            case ClassDecl():
+                _check_constraints(decl)
+                for field in decl.fields:
+                    _check_type(decl, field.type, field.type)
+            case FunctionDecl():
+                _check_constraints(decl)
+                for param in decl.parameters:
+                    _check_type(decl, param.type, param.type)
+                result = function_result(decl)
+                _check_type(decl, result, result)
+                if isinstance(decl.parent_scope, ClassDecl):
+                    _check_operator_signature(decl, decl.parameters[0].type.arguments[0])
+                check_block(decl.body, errors)
+                try:
+                    check_return_paths(decl)
+                except SourceError as error:
+                    if errors is None:
+                        raise
+                    errors.append(error)
+
+
+def _check_constraints(decl: ClassDecl | FunctionDecl) -> None:
+    for constraint in decl.constraints.values():
+        interface_for(decl, constraint)
 
 
 def check_block(block: Block, errors: list[SourceError] | None = None) -> None:
