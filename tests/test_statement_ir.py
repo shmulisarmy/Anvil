@@ -14,7 +14,9 @@ class GenerateStatementIRTests(unittest.TestCase):
                          [ir.ReturnInstruction(None)])
 
     def test_return_keeps_value(self):
-        self.assertEqual(generate_statement_ir(Program([]), Return(Integer(7))), [
+        body = Block([Return(Integer(7))])
+        FunctionDecl("seven", {}, [], TypeRef("int"), body)
+        self.assertEqual(generate_block_ir(body), [
             ir.LoadConstant(7), ir.ReturnInstruction(TypeRef("int")),
         ])
 

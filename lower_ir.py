@@ -174,27 +174,29 @@ def lower_to_sizes(instance: SpecializedFunction) -> LoweredFunction:
         reserve(parameter.local_id, t)
 
     sized: list[ir.SizedInstruction] = []
-    for op in instance.instructions:
-        match op:
+    for instruction in instance.instructions:
+        match instruction:
             case ir.DeclareLocal(local_id, t):
                 reserve(local_id, t)
             case ir.placeLocalVariableAbsolutePointerOnStack(local_id):
-                sized.append(ir.PushLocalPointer(local_variables[local_id].offset, span=op.span))
+                sized.append(ir.PushLocalPointer(local_variables[local_id].offset, span=instruction.span))
             case ir.DereferenceInstruction(t):
-                sized.append(ir.DereferenceInstruction(get_size(t), span=op.span))
+                sized.append(ir.DereferenceInstruction(get_size(t), span=instruction.span))
             case ir.AddOffset(field, t):
-                sized.append(ir.AddOffset(get_field_offset(field), get_size(t), span=op.span))
+                sized.append(ir.AddOffset(get_field_offset(field), get_size(t), span=instruction.span))
+            case ir.AddUnionPadding(union, member):
+                sized.append(ir.AddUnionPadding(get_size(union), get_size(member), span=instruction.span))
             case ir.Store(target, value):
-                sized.append(ir.Store(get_size(target), get_size(value), span=op.span))
+                sized.append(ir.Store(get_size(target), get_size(value), span=instruction.span))
             case ir.ReturnInstruction(value):
                 size = 0 if value is None else get_size(value)
-                sized.append(ir.ReturnInstruction(size, span=op.span))
+                sized.append(ir.ReturnInstruction(size, span=instruction.span))
             case ir.DiscardValue(t):
-                sized.append(ir.DiscardValue(get_size(t), span=op.span))
+                sized.append(ir.DiscardValue(get_size(t), span=instruction.span))
             case ir.CallFunctionWithParamStacSize(arguments):
-                sized.append(ir.CallFunctionWithParamStacSize(sum(map(get_size, arguments)), span=op.span))
+                sized.append(ir.CallFunctionWithParamStacSize(sum(map(get_size, arguments)), span=instruction.span))
             case _:
-                sized.append(op)
+                sized.append(instruction)
 
     return LoweredFunction(fn, instance.type_arguments, instance.parameter_types,
                            instance.return_type, instance.instructions, sized, local_variables, frame_size)
@@ -207,8 +209,7 @@ def _callees(code: list[ir.ConcreteInstruction]) -> Iterator[tuple[CallSite, Fun
                 yield op, fn, args
                 continue
             case ir.PushMethodReference(MethodSignature(name), _, owner):
-                if isinstance(owner, PointerType):
-                    owner = owner.pointsTo
+                pass
             case ir.BinaryOperation(operator, owner, _):
                 name = OPERATORS[operator]
             case _:

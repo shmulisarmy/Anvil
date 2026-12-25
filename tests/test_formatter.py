@@ -23,6 +23,9 @@ class FormatterTests(unittest.TestCase):
                 get[U: any](u U) T { return this.item }
             }
             function main() {
+                takes_union[union[Person, string]](p as union[Person, string])
+                x = (a + b) as T
+                y = *(p as P) + (q as Q).item
                 while b {
                     if (Box{item: 1}).item > 0 { *p = (*q).item }
                     else if a { return f[int](x: "a\"b\n") }

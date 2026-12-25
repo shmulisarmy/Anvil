@@ -15,7 +15,13 @@ class LocatedInstruction:
 
 @dataclass
 class LoadConstant(LocatedInstruction):
-    value: str | int
+    value: str | int | TypeRef | Type
+
+
+@dataclass
+class AddUnionPadding[T: (TypeRef, Type, int), T2: (TypeRef, Type)](LocatedInstruction):
+    full_union_size: T
+    type_inside: T2
 
 
 @dataclass
@@ -110,8 +116,17 @@ class Store[T: (TypeRef, Type, int)](LocatedInstruction):
     value_type: T
 
 
+
+@dataclass
+class DangerouslyPullValueOfTypeFromUnion[T: (TypeRef, Type, int), T2: (TypeRef, Type)](LocatedInstruction):
+    UnionSize: T
+    TypeToPullOut: T2
+
+
+
+
 type MemoryInstruction[T: (TypeRef, Type, int)] = (
-    DereferenceInstruction[T] | ReturnInstruction[T] | DiscardValue[T] | Store[T]
+    DereferenceInstruction[T] | ReturnInstruction[T] | DiscardValue[T] | Store[T] | AddUnionPadding[T]
 )
 
 type Instruction[T: (TypeRef, Type)] = (
@@ -144,3 +159,4 @@ type SizedInstruction = (
     | Jump
     | JumpIfZero
 )
+

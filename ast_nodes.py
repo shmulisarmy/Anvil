@@ -225,12 +225,17 @@ class String(Node):
 @dataclass
 class AddressOf(Node):
     value: Expression
-    implicit: bool = field(default=False, kw_only=True, compare=False, repr=False)
 
 
 @dataclass
 class Dereference(Node):
     value: Expression
+
+
+@dataclass
+class As(Node):
+    value: Expression
+    target_type: TypeRef
 
 
 @dataclass
@@ -311,6 +316,6 @@ Type = ClassType | UnionType | PointerType | BuiltinType | GenericParameter
 
 
 Scope = ClassDecl|FunctionDecl|Block|Program
-Expression = Identifier | Integer | String | AddressOf | Dereference | Call | CompositeLiteral | FieldAccess | Binary
+Expression = Identifier | Integer | String | AddressOf | Dereference | As | Call | CompositeLiteral | FieldAccess | Binary
 Argument = Expression | NamedArgument
 Declaration = ClassDecl | FunctionDecl | VarDecl | TypedName | InterfaceDecl | TypeAlias | BuiltinType | GenericParameter

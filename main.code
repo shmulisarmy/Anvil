@@ -15,7 +15,7 @@ class Person{
     age int
 
     __add__(other Self) Self {
-        return *this
+        return this
     }
 }
 
@@ -25,7 +25,7 @@ class Car[GasKind:any]{
     gas GasKind
 
     __add__(other Self) Self {
-        return *this
+        return this
     }
 }
 
@@ -50,8 +50,33 @@ function takes_double_union(u union[union[int, string]]){
 
 }
 
+
+function print[T:any](item T){
+    !!Builtin
+}
+
+
+function fib(n int)int{
+    if n <= 2{
+        return 2
+    }
+    res :=  fib(n-1) + fib(n-2)
+    print("res is ")
+    print(res)
+    return res
+}
+
 function main() {
     p := Person{1, 23}
+    if 1 == 1{
+        print("hello")
+    }
+    fib(10)
+    a := 1
+    while a < 10{
+        a = a+1
+        print(a)
+    }
     pp := &p
     age := p.age
     add(1, 2)
@@ -63,9 +88,9 @@ function main() {
         milage: 1,
         gas: 1
     }
-    bigger_u union[Person, int, Car[int]] = u
+    bigger_u union[Person, int, Car[int]] = u as int
     takes_union[Person](p)
-    takes_union[union[Person, string]](p)
+    takes_union[Person](1)
     u = Person{3, 23}
 
 }

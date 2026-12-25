@@ -5,6 +5,7 @@ from ast_nodes import (
     Program, String, TypedName, TypeRef, VarDecl,
 )
 from generate_ir import generate_expression_ir
+from parser import parse
 import generic_ir as ir
 
 
@@ -24,7 +25,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
     def test_constants_return_instruction_lists(self):
         for expr in (Integer(7), String("hello")):
             with self.subTest(expr=expr):
-                self.assertEqual(generate_expression_ir(self.scope, expr),
+                self.assertEqual(generate_expression_ir(self.scope, expr, TypeRef("int" if isinstance(expr, Integer) else "string")),
                                  [ir.LoadConstant(expr.value)])
 
     def test_nested_literal_emits_fields_in_declaration_order(self):
@@ -33,7 +34,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
             NamedArgument("text", String("apples")),
         ])
         wrapper = CompositeLiteral(TypeRef("Wrapper"), [label])
-        self.assertEqual(generate_expression_ir(self.scope, wrapper), [
+        self.assertEqual(generate_expression_ir(self.scope, wrapper, TypeRef("Wrapper", [TypeRef("Label")])), [
             ir.LoadConstant("apples"),
             ir.LoadConstant(9),
             ir.LoadConstant(4),
@@ -43,19 +44,22 @@ class GenerateExpressionIRTests(unittest.TestCase):
 
     def test_binary_keeps_generic_local_types(self):
         t = TypeRef("T")
-        scope = Block([VarDecl("a", t, None, local_id=2), VarDecl("b", t, None, local_id=5)])
+        scope = parse("""
+            interface Addable { __add__(other Self) Self }
+            function add[T: Addable](a T, b T) T { return a + b }
+        """).get_declaration("add").body
         expr = Binary(Identifier("a"), "+", Identifier("b"))
-        self.assertEqual(generate_expression_ir(scope, expr), [
-            ir.placeLocalVariableAbsolutePointerOnStack(2),
+        self.assertEqual(generate_expression_ir(scope, expr, t), [
+            ir.placeLocalVariableAbsolutePointerOnStack(0),
             ir.DereferenceInstruction(t),
-            ir.placeLocalVariableAbsolutePointerOnStack(5),
+            ir.placeLocalVariableAbsolutePointerOnStack(1),
             ir.DereferenceInstruction(t),
             ir.BinaryOperation("+", t, t),
         ])
 
     def test_nested_binary_evaluates_left_before_right(self):
         expr = Binary(Integer(12), "/", Binary(Integer(4), "-", Integer(2)))
-        self.assertEqual(generate_expression_ir(self.scope, expr), [
+        self.assertEqual(generate_expression_ir(self.scope, expr, self.int_type), [
             ir.LoadConstant(12), ir.LoadConstant(4), ir.LoadConstant(2),
             ir.BinaryOperation("-", self.int_type, self.int_type),
             ir.BinaryOperation("/", self.int_type, self.int_type),
@@ -66,7 +70,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
             with self.subTest(op=op):
                 expr = Binary(Binary(Integer(1), "<", Integer(2)), op,
                               Binary(String("a"), "!=", String("b")))
-                code = generate_expression_ir(self.scope, expr)
+                code = generate_expression_ir(self.scope, expr, TypeRef("bool"))
                 alternate, done = [i for i in code if isinstance(i, ir.Label)]
                 self.assertIsNot(alternate, done)
                 right = [
@@ -104,7 +108,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
                     ir.AddOffset(ir.FieldOffset(label, "count"), self.int_type),
                     ir.DereferenceInstruction(self.int_type),
                 ])
-                self.assertEqual(generate_expression_ir(scope, expr), expected)
+                self.assertEqual(generate_expression_ir(scope, expr, self.int_type), expected)
 
     def test_generic_call_orders_named_values_and_types_together(self):
         string = TypeRef("string")
@@ -115,7 +119,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
             NamedArgument("label", String("count")), NamedArgument("value", Integer(3)),
         ])
         types = [self.int_type, string]
-        self.assertEqual(generate_expression_ir(Program([fn]), call), [
+        self.assertEqual(generate_expression_ir(Program([fn]), call, self.int_type), [
             ir.LoadConstant(3), ir.LoadConstant("count"),
             ir.PushFunctionReference(fn, (self.int_type,)),
             ir.CallFunctionWithParamStacSize(types),
@@ -124,7 +128,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
     def test_method_combines_receiver_and_inferred_type_arguments(self):
         any_type = TypeRef("any")
         method = FunctionDecl("show", {"T": any_type, "V": any_type}, [
-            TypedName("this", TypeRef("pointer", [TypeRef("Box", [TypeRef("T")])])),
+            TypedName("this", TypeRef("Box", [TypeRef("T")])),
             TypedName("value", TypeRef("V")),
         ], None, Block([]))
         cls = ClassDecl("Box", {"T": any_type}, [], methods=[method])
@@ -137,23 +141,23 @@ class GenerateExpressionIRTests(unittest.TestCase):
                 caller = FunctionDecl("read", {"U": any_type}, [], None, scope)
                 Program([cls, caller])
                 call = Call(FieldAccess(Identifier("b"), "show"), [Integer(8)])
-                types = [pointer, self.int_type]
+                types = [box, self.int_type]
                 expected = [ir.placeLocalVariableAbsolutePointerOnStack(4)]
                 if receiver == pointer:
                     expected.append(ir.DereferenceInstruction(pointer))
                 expected.extend([
-                    ir.LoadConstant(8),
+                    ir.DereferenceInstruction(box), ir.LoadConstant(8),
                     ir.PushFunctionReference(method, (u, self.int_type)),
                     ir.CallFunctionWithParamStacSize(types),
                 ])
-                self.assertEqual(generate_expression_ir(scope, call), expected)
+                self.assertEqual(generate_expression_ir(scope, call, TypeRef("void")), expected)
                 self.assertEqual(call.type_arguments, [self.int_type])
 
     def test_signature_call_keeps_receiver_once(self):
         call = Call(FieldAccess(Integer(7), "__add__"), [Integer(2)])
         signature = MethodSignature("__add__", [TypedName("other", self.int_type)], self.int_type)
         types = [self.int_type, self.int_type]
-        self.assertEqual(generate_expression_ir(self.scope, call), [
+        self.assertEqual(generate_expression_ir(self.scope, call, self.int_type), [
             ir.LoadConstant(7), ir.LoadConstant(2),
             ir.PushMethodReference(signature, (), self.int_type),
             ir.CallFunctionWithParamStacSize(types),
@@ -166,7 +170,7 @@ class GenerateExpressionIRTests(unittest.TestCase):
         scope = Block([VarDecl("p", pointer, None, local_id=0)])
         Program([fn, FunctionDecl("caller", {}, [], None, scope)])
         call = Call(Identifier("identity"), [Dereference(Identifier("p"))], [self.int_type])
-        self.assertEqual(generate_expression_ir(scope, call), [
+        self.assertEqual(generate_expression_ir(scope, call, self.int_type), [
             ir.placeLocalVariableAbsolutePointerOnStack(0),
             ir.DereferenceInstruction(pointer), ir.DereferenceInstruction(self.int_type),
             ir.PushFunctionReference(fn, (self.int_type,)),

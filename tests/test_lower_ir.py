@@ -132,13 +132,13 @@ class LowerIRTests(unittest.TestCase):
         """)
         box = ClassType(method.declaration.parent_scope, [INT])
         self.assertEqual(method.type_arguments, (INT, STRING))
-        self.assertEqual(method.parameter_types, (PointerType(box), STRING))
+        self.assertEqual(method.parameter_types, (box, STRING))
         self.assertEqual(method.local_variables, {
-            0: LocalVariable(0, 2),  # this
-            1: LocalVariable(2, 4),  # other
-            2: LocalVariable(6, 2),  # saved
+            0: LocalVariable(0, 1),  # this
+            1: LocalVariable(1, 4),  # other
+            2: LocalVariable(5, 2),  # saved
         })
-        self.assertEqual(method.frame_size, 8)
+        self.assertEqual(method.frame_size, 7)
         self.assertEqual(method.return_type, PointerType(INT))
         self.assertEqual(echo.type_arguments, (STRING,))
         self.assertIn(ir.DeclareLocal(2, PointerType(INT)), method.instructions)
@@ -150,7 +150,7 @@ class LowerIRTests(unittest.TestCase):
         text = format_ir(method.declaration, method.instructions,
                          type_arguments=method.type_arguments)
         self.assertIn("Box.take[int, string]()", text)
-        self.assertIn("pointer[Box[int]]", text)
+        self.assertIn("Box[int]", text)
 
     def test_recursive_generic_labels_and_nested_union(self):
         _, a, b = lower("""
@@ -178,6 +178,7 @@ class LowerIRTests(unittest.TestCase):
         adds = [i for i in instances if i.declaration.name == "add"]
         overload, = [i for i in instances if i.declaration.name == "__add__"]
         counter = ClassType(overload.declaration.parent_scope, [])
+        self.assertEqual(overload.parameter_types, (counter, counter))
         self.assertEqual([i.type_arguments for i in adds], [(counter,), (INT,), (STRING,)])
         for i in adds:
             t, = i.type_arguments

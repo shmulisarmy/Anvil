@@ -6,7 +6,8 @@ import ast_nodes as ast
 from parser import PRECEDENCE
 
 
-PREFIX = max(PRECEDENCE.values()) + 1
+CAST = max(PRECEDENCE.values()) + 1
+PREFIX = CAST + 1
 POSTFIX = PREFIX + 1
 
 
@@ -57,6 +58,10 @@ class Formatter:
                     operand = f"({operand})"  # Avoid the && token.
                 text = op + operand
                 return f"({text})" if minimum > PREFIX else text
+            case ast.As(value, target_type):
+                operand = self.expression(value, CAST, condition=condition)
+                text = f"{operand} {self.keyword('as')} {self.type_ref(target_type)}"
+                return f"({text})" if minimum > CAST else text
             case ast.Binary(left, op, right):
                 priority = PRECEDENCE[op]
                 lhs = self.expression(left, priority, condition=condition)

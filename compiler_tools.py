@@ -16,14 +16,10 @@ def resolve_type_reference(scope: Scope, typeReference: TypeRef,
         return PointerType(resolve_type_reference(scope, arguments[0], bindings))
 
     if name == "union":
-        members = []
-        for argument in arguments:
-            resolved = resolve_type_reference(scope, argument, bindings)
-            if isinstance(resolved, UnionType):
-                members.extend(resolved.members)
-            else:
-                members.append(resolved)
-        return UnionType(members)
+        return UnionType([
+            resolve_type_reference(scope, arg, bindings)
+            for arg in arguments
+        ])
 
     if name in builtinTypes:
         return builtinTypes[name]

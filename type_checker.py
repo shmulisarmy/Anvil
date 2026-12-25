@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 
 from ast_nodes import (
     AddressOf, Assignment, Binary, Block, Call, ClassDecl, CompositeLiteral, Expression,
@@ -105,7 +106,7 @@ def check_program(program: Program, errors: list[SourceError] | None = None) -> 
                 result = function_result(decl)
                 _check_type(decl, result, result)
                 if isinstance(decl.parent_scope, ClassDecl):
-                    _check_operator_signature(decl, decl.parameters[0].type.arguments[0])
+                    _check_operator_signature(decl, decl.parameters[0].type)
                 check_block(decl.body, errors)
                 try:
                     check_return_paths(decl)
@@ -138,26 +139,39 @@ def _type_name(t: TypeRef) -> str:
 
 
 
+class TypeAssignability(Enum):
+    AsIs = auto()
+    WithUnionPadding = auto()
 
 
-
-def _check_type_assignability(scope: Scope, value: Expression, actual: TypeRef, expected: TypeRef, *, field_name: str | None = None) -> None:
+def _check_type_assignability(scope: Scope, value: Expression, actual: TypeRef, expected: TypeRef, *, field_name: str | None = None) -> TypeAssignability:
     resolved_expected_type = resolve_type_reference(scope, expected)
     resolved_actual_type = resolve_type_reference(scope, actual)
 
+    if resolved_actual_type == resolved_expected_type:
+        return TypeAssignability.AsIs
     if isinstance(resolved_expected_type, UnionType):
-        if isinstance(resolved_actual_type, UnionType):
-            if all(member in resolved_expected_type.members for member in resolved_actual_type.members):
-                return
-            detail = f" for field '{field_name}'" if field_name else ""
-            raise value.error(f"Cannot assign {_type_name(actual)} to {_type_name(expected)}{detail}: not all source types are allowed")
+        # if isinstance(resolved_actual_type, UnionType):
+        #     if all(member in resolved_expected_type.members for member in resolved_actual_type.members):
+        #         return
+        #     detail = f" for field '{field_name}'" if field_name else ""
+        #     print("resolved_expected_type.members:")
+        #     for mem in resolved_expected_type.members:
+        #         print(f"{mem=}\n")
+        #     for member in resolved_actual_type.members:
+        #         print(f"{member = }\n")
+        #         print(f"{member in resolved_expected_type.members = }\n")
+        #     raise
+            # raise value.error(f"Cannot assign {_type_name(actual)} to {_type_name(expected)}{detail}: not all source types are allowed")
         if resolved_actual_type not in resolved_expected_type.members:
                 detail = f" for field '{field_name}'" if field_name else ""
                 raise value.error(f"{_type_name(actual)}{detail} is not a member of union {_type_name(expected)}")
+        return TypeAssignability.WithUnionPadding
     else:
         if resolved_actual_type != resolved_expected_type:
             detail = f" for field '{field_name}'" if field_name else ""
             raise value.error(f"Expected {_type_name(expected)}, got {_type_name(actual)}{detail}")
+    return TypeAssignability.AsIs
 
 
 
@@ -183,8 +197,8 @@ def _check_call(scope: Block, call: Call) -> TypeRef:
     resolved = resolve_call(scope, call)
     func = resolved.function
     if isinstance(func, MethodSignature):
-        assert isinstance(call.callee, FieldAccess)
-        check_expression(scope, call.callee.object)
+        assert resolved.signature_receiver is not None
+        check_expression(scope, resolved.signature_receiver)
         bindings = {}
     else:
         bindings = make_type_map(func.type_parameters, resolved.type_arguments)
@@ -213,8 +227,6 @@ def check_expression(scope: Block, expression: Expression) -> TypeRef:
             return _check_call(scope, expression)
         case AddressOf(value=value):
             if not _is_addressable(scope, value):
-                if expression.implicit:
-                    raise value.error("Cannot call a method on a temporary value. Store it in a variable first.")
                 raise expression.error("Cannot take address of expression: expected a variable, addressable field, or dereference")
             value_type = check_expression(scope, value)
             return TypeRef("pointer", [value_type])

@@ -1,0 +1,29 @@
+Simulation conventions
+======================
+The input is the numbered listing in bytecode.txt. Start at function 0, PC 0.
+No VM exists yet. These are conventions for the exercise.
+
+Function ID       0   1   2   3   4   5   6   7   8
+Frame slots      24   4   2   2   8   0   5   6   8
+Return slots      0   0   1   1   4   5   0   0   4
+
+An int, boolean, type tag or function reference uses one slot.
+A pointer uses [offset, frame ID]. A string uses [length, capacity,
+address, heap flag]. Person occupies four slots. A union uses one tag
+followed by space for its largest member. Padding is distinct from
+uninitialized memory. Unwritten locals have no assumed value.
+
+A local pointer is relative to its current frame. AddOffset adjusts
+its address. Dereferencing replaces the pointer with a copy of its
+target. Store consumes the value and then the address.
+AddUnionPadding appends full width minus one tag minus payload width.
+Extraction checks the active tag before copying a payload.
+
+JumpIfZero consumes the condition. A call consumes its function reference
+and transfers the argument slots in order to the start of a new frame.
+An overloaded binary operation calls the referenced function with both
+operands. A return restores the caller and pushes the returned slots.
+A void function may fall through. The builtin print emits a string.
+
+A failed tag check stops ordinary execution. Continuing with unknown
+data is a diagnostic exercise only.

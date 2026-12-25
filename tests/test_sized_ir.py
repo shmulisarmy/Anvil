@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import generic_ir as ir
-from ast_nodes import INT, STRING
+from ast_nodes import INT, STRING, UnionType
 from generate_ir import generate_block_ir
 from lower_ir import lower_to_sizes, specialize_function
 from parser import parse
@@ -11,6 +11,75 @@ from type_checker import check_program
 
 
 class SizeLoweringTests(unittest.TestCase):
+    def test_value_receiver_from_temporary_pointer_and_interface(self):
+        main, read, via = lower("""
+            interface Reader { read() string }
+            class Box {
+                text string
+                read() string { return this.text }
+            }
+            function via[T: Reader](p pointer[T]) string { return p.read() }
+            function main() {
+                Box{"temporary"}.read()
+                box := Box{"local"}
+                p := &box
+                p.read()
+                via(p)
+            }
+        """)
+        self.assertEqual(read.frame_size, 4)
+        self.assertEqual([op.size for op in main.sized_instructions
+                          if isinstance(op, ir.CallFunctionWithParamStacSize)], [4, 4, 2])
+        self.assertEqual(via.sized_instructions[:3], [
+            ir.PushLocalPointer(0), ir.DereferenceInstruction(2), ir.DereferenceInstruction(4),
+        ])
+        self.assertEqual(via.sized_instructions[3].function_id, read.function_id)
+        self.assertEqual(via.sized_instructions[4], ir.CallFunctionWithParamStacSize(4))
+
+    def test_generic_union_field_argument_and_return(self):
+        main, wrap = lower("""
+            class Box[T: any] {
+                item union[T, string]
+                count int
+            }
+            function wrap[T: any](x union[int, T]) union[int, T] { return x }
+            function main() {
+                box := Box[int]{count: 2, item: 1}
+                wrap[union[int, string]](3 as union[int, string])
+            }
+        """)
+        inner = UnionType([INT, STRING])
+        code = main.sized_instructions
+        self.assertEqual(code[:6], [
+            ir.PushLocalPointer(0), ir.LoadConstant(INT), ir.LoadConstant(1),
+            ir.AddUnionPadding(5, 1), ir.LoadConstant(2), ir.Store(6, 6),
+        ])
+        self.assertEqual(code[6:11], [
+            ir.LoadConstant(inner), ir.LoadConstant(INT), ir.LoadConstant(3),
+            ir.AddUnionPadding(5, 1), ir.AddUnionPadding(6, 5),
+        ])
+        self.assertEqual(code[-2:], [ir.CallFunctionWithParamStacSize(6), ir.DiscardValue(6)])
+        self.assertEqual(wrap.sized_instructions, [
+            ir.PushLocalPointer(0), ir.DereferenceInstruction(6), ir.ReturnInstruction(6),
+        ])
+
+    def test_union_assignment_and_return_use_destination_width(self):
+        main, make = lower("""
+            type U = union[int, string]
+            function make() U { return 1 }
+            function main() {
+                x U = make()
+                x = 2
+            }
+        """)
+        self.assertEqual(make.sized_instructions, [
+            ir.LoadConstant(INT), ir.LoadConstant(1), ir.AddUnionPadding(5, 1), ir.ReturnInstruction(5),
+        ])
+        self.assertEqual(main.sized_instructions[-5:], [
+            ir.PushLocalPointer(0), ir.LoadConstant(INT), ir.LoadConstant(2),
+            ir.AddUnionPadding(5, 1), ir.Store(5, 5),
+        ])
+
     def test_specialization_needs_no_layout_and_remains_available(self):
         program = parse("""
             function copy[T: any](x T) T {
@@ -55,13 +124,13 @@ class SizeLoweringTests(unittest.TestCase):
             }
         """)
         self.assertEqual(read.sized_instructions, [
-            ir.PushLocalPointer(0), ir.DereferenceInstruction(2),
+            ir.PushLocalPointer(0),
             ir.AddOffset(2, 5), ir.AddOffset(4, 1),
             ir.DereferenceInstruction(1), ir.ReturnInstruction(1),
         ])
         self.assertEqual(main.frame_size, 7)
         self.assertEqual(main.sized_instructions[-2:], [
-            ir.CallFunctionWithParamStacSize(6), ir.DiscardValue(1),
+            ir.CallFunctionWithParamStacSize(11), ir.DiscardValue(1),
         ])
         self.assertEqual(main.sized_instructions[-3].type_arguments, (STRING,))
 

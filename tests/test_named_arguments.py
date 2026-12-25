@@ -1,6 +1,6 @@
 import unittest
 
-from ast_nodes import AddressOf, Identifier, Integer, NamedArgument, String, TypeRef
+from ast_nodes import Dereference, Identifier, Integer, NamedArgument, String, TypeRef
 from compile import resolve_call, resolve_literal
 from diagnostics import SourceError
 from parser import parse
@@ -66,7 +66,7 @@ class NamedArgumentTests(unittest.TestCase):
                 pick[U: any](key T, value U) U { return value }
             }
         """)
-        for i, receiver in [(1, AddressOf(Identifier("b"))), (3, Identifier("p"))]:
+        for i, receiver in [(1, Identifier("b")), (3, Dereference(Identifier("p")))]:
             call = scope.statements[i].initializer
             resolved = resolve_call(scope, call)
             self.assertEqual(resolved.arguments, [receiver, Integer(1), String("yes")])

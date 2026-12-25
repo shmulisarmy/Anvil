@@ -1,18 +1,19 @@
 from ast_nodes import (
-    AddressOf, Assignment, Binary, Block, Call, CompositeLiteral, Dereference,
+    AddressOf, As, Assignment, Binary, Block, Call, CompositeLiteral, Dereference,
     Expression, ExpressionStmt, FieldAccess, FunctionDecl, Identifier, If, Integer,
-    MethodSignature, Return, Scope, Statement, String, TypedName, VarDecl, While,
+    MethodSignature, Return, Scope, Statement, String, TypeRef, TypedName, VarDecl, While,
 )
 from compile import (
-    expand_type, get_expression_type, get_symbol, receiver_type, resolve_call, resolve_literal,
+    OPERATORS, expand_type, function_result, get_expression_type, get_symbol, make_type_map,
+    method_signature, receiver_type, recursively_map_types, resolve_call, resolve_literal,
 )
 from generic_ir import (
-    AddOffset, BinaryOperation, CallFunctionWithParamStacSize, DeclareLocal,
+    AddOffset, AddUnionPadding, BinaryOperation, CallFunctionWithParamStacSize, DangerouslyPullValueOfTypeFromUnion, DeclareLocal,
     DereferenceInstruction, DiscardValue, FieldOffset, Jump, JumpIfZero, Label,
     LoadConstant, PushFunctionReference, PushMethodReference, ReturnInstruction, Store,
     placeLocalVariableAbsolutePointerOnStack,
 )
-from type_checker import _is_addressable
+from type_checker import TypeAssignability, _check_type_assignability, _function, _is_addressable
 
 
 def _local_id(scope: Scope, variable: TypedName | VarDecl) -> int:
@@ -34,19 +35,44 @@ def add_offset_under_deref(instructions: list, offset: AddOffset):
     instructions.insert(-1, offset)
 
 
-def generate_expression_ir(scope: Scope, expression: Expression):
+def generate_expression_ir(scope: Scope, expression: Expression, type_being_assigned_to: TypeRef):
+    expression_type = get_expression_type(scope, expression)
     instructions = []
     span = expression.span
     match expression:
         case String() | Integer():
             instructions.append(LoadConstant(expression.value, span=span))
         case CompositeLiteral():
-            _, arguments = resolve_literal(scope, expression)
-            for arg in arguments:
-                instructions.extend(generate_expression_ir(scope, arg))
+            cls, arguments = resolve_literal(scope, expression)
+            bindings = make_type_map(cls.type_parameters, expression_type.arguments)
+            for field, arg in zip(cls.fields, arguments, strict=True):
+                field_type = recursively_map_types(field.type, bindings)
+                instructions.extend(generate_expression_ir(scope, arg, field_type))
+        case As(value, target_type):
+            inner_value_type = get_expression_type(scope, value)
+            try:
+                only_inner_is_union = _check_type_assignability(scope, expression, target_type, inner_value_type) == TypeAssignability.WithUnionPadding
+            except:
+                only_inner_is_union = False
+            if only_inner_is_union:
+                instructions.extend(generate_expression_ir(scope, value, inner_value_type))
+                instructions.append(DangerouslyPullValueOfTypeFromUnion(
+                    inner_value_type,
+                    expression_type,
+                    span=span,
+                ))
+            else:
+                instructions.extend(generate_expression_ir(scope, value, target_type))
         case Binary(left=left, operator=op, right=right):
-            instructions.extend(generate_expression_ir(scope, left))
-            right_ir = generate_expression_ir(scope, right)
+            if op in ("&&", "||"):
+                left_type = right_type = TypeRef("bool")
+            else:
+                left_type = get_expression_type(scope, left)
+                method = method_signature(scope, left_type, OPERATORS[op])
+                assert method is not None
+                right_type = method.parameters[0].type
+            instructions.extend(generate_expression_ir(scope, left, left_type))
+            right_ir = generate_expression_ir(scope, right, right_type)
             if op == "&&":
                 false_label, done = Label(span=span), Label(span=span)
                 instructions.extend([
@@ -70,27 +96,35 @@ def generate_expression_ir(scope: Scope, expression: Expression):
             else:
                 instructions.extend(right_ir)
                 instructions.append(BinaryOperation(
-                    op, get_expression_type(scope, left), get_expression_type(scope, right), span=span
+                    op, left_type, right_type, span=span
                 ))
         case AddressOf():
-            instructions.extend(generate_expression_ir(scope, expression.value))
+            instructions.extend(generate_expression_ir(scope, expression.value, expression_type.arguments[0]))
             deref = instructions.pop()
             assert isinstance(deref, DereferenceInstruction)
         case Dereference():
-            instructions.extend(generate_expression_ir(scope, expression.value))
-            instructions.append(DereferenceInstruction(get_expression_type(scope, expression), span=span))
+            pointer_type = get_expression_type(scope, expression.value)
+            instructions.extend(generate_expression_ir(scope, expression.value, pointer_type))
+            instructions.append(DereferenceInstruction(expression_type, span=span))
         case Call():
             resolved = resolve_call(scope, expression)
-            arguments = resolved.arguments
-            if isinstance(resolved.function, MethodSignature):
-                # Signature parameters exclude the receiver, unlike concrete methods.
-                assert isinstance(expression.callee, FieldAccess)
-                arguments = [expression.callee.object, *arguments]
-
+            func = resolved.function
             argument_types = []
-            for arg in arguments:
-                instructions.extend(generate_expression_ir(scope, arg))
-                argument_types.append(get_expression_type(scope, arg))
+            if isinstance(func, MethodSignature):
+                # Signature parameters exclude the receiver, unlike concrete methods.
+                receiver = resolved.signature_receiver
+                assert receiver is not None
+                receiver_ref = get_expression_type(scope, receiver)
+                instructions.extend(generate_expression_ir(scope, receiver, receiver_ref))
+                argument_types.append(receiver_ref)
+                bindings = {}
+            else:
+                bindings = make_type_map(func.type_parameters, resolved.type_arguments)
+
+            for arg, param in zip(resolved.arguments, func.parameters, strict=True):
+                param_type = recursively_map_types(param.type, bindings)
+                instructions.extend(generate_expression_ir(scope, arg, param_type))
+                argument_types.append(param_type)
             type_arguments = tuple(resolved.type_arguments)
             if isinstance(resolved.function, MethodSignature):
                 instructions.append(PushMethodReference(
@@ -107,19 +141,25 @@ def generate_expression_ir(scope: Scope, expression: Expression):
                 raise expression.error("Expected a variable or parameter")
             local_id = _local_id(declaration_scope, var_)
             instructions.append(placeLocalVariableAbsolutePointerOnStack(local_id, span=span))
-            instructions.append(DereferenceInstruction(get_expression_type(scope, expression), span=span))
+            instructions.append(DereferenceInstruction(expression_type, span=span))
         case FieldAccess():
-            instructions.extend(generate_expression_ir(scope, expression.object))
+            object_type = get_expression_type(scope, expression.object)
+            instructions.extend(generate_expression_ir(scope, expression.object, object_type))
             owner, is_pointer = receiver_type(scope, expression.object)
             offset = AddOffset(
                 FieldOffset(owner, expression.field),
-                get_expression_type(scope, expression), span=span,
+                expression_type, span=span,
             )
             if is_pointer:
                 instructions.append(offset)
                 instructions.append(DereferenceInstruction(offset.new_size, span=span))
             else:
                 add_offset_under_deref(instructions, offset)
+
+    assignment = _check_type_assignability(scope, expression, expression_type, type_being_assigned_to)
+    if assignment == TypeAssignability.WithUnionPadding:
+        instructions.insert(0, LoadConstant(expression_type, span=span))
+        instructions.append(AddUnionPadding(type_being_assigned_to, expression_type, span=span))
     return instructions
 
 
@@ -139,26 +179,27 @@ def generate_statement_ir(scope: Scope, statement: Statement):
                 if statement.type is None:
                     raise statement.error("Expected a local type or initializer")
                 return [DeclareLocal(local_id, statement.type, span=span)]
-            value_type = get_expression_type(scope, value)
-            local_type = statement.type or value_type
+            local_type = statement.type or get_expression_type(scope, value)
             return [
                 DeclareLocal(local_id, local_type, span=span),
                 placeLocalVariableAbsolutePointerOnStack(local_id, span=span),
-                *generate_expression_ir(scope, value),
-                Store(local_type, value_type, span=span),
+                *generate_expression_ir(scope, value, local_type),
+                Store(local_type, local_type, span=span),
             ]
         case Assignment(target=target, value=value):
             if not _is_addressable(scope, target):
                 raise target.error("Assignment target has no address")
-            instructions = generate_expression_ir(scope, AddressOf(target, span=target.span))
-            instructions.extend(generate_expression_ir(scope, value))
-            instructions.append(Store(get_expression_type(scope, target), get_expression_type(scope, value), span=span))
+            target_type = get_expression_type(scope, target)
+            address = AddressOf(target, span=target.span)
+            instructions = generate_expression_ir(scope, address, TypeRef("pointer", [target_type]))
+            instructions.extend(generate_expression_ir(scope, value, target_type))
+            instructions.append(Store(target_type, target_type, span=span))
             return instructions
         case While(condition=condition, body=body):
             head, done = Label(span=span), Label(span=span)
             return [
                 head,
-                *generate_expression_ir(scope, condition),
+                *generate_expression_ir(scope, condition, TypeRef("bool")),
                 JumpIfZero(done, span=condition.span),
                 *generate_block_ir(body),
                 Jump(head, span=span),
@@ -174,7 +215,7 @@ def generate_statement_ir(scope: Scope, statement: Statement):
                     continue
                 last = index == len(branches) - 1
                 otherwise = done if last else Label(span=condition.span)
-                instructions.extend(generate_expression_ir(scope, condition))
+                instructions.extend(generate_expression_ir(scope, condition, TypeRef("bool")))
                 instructions.append(JumpIfZero(otherwise, span=condition.span))
                 instructions.extend(generate_block_ir(body))
                 if not last:
@@ -184,12 +225,13 @@ def generate_statement_ir(scope: Scope, statement: Statement):
         case Return(value=None):
             return [ReturnInstruction(None, span=span)]
         case Return(value=value) if value is not None:
-            instructions = generate_expression_ir(scope, value)
-            instructions.append(ReturnInstruction(get_expression_type(scope, value), span=span))
+            result_type = function_result(_function(scope))
+            instructions = generate_expression_ir(scope, value, result_type)
+            instructions.append(ReturnInstruction(result_type, span=span))
             return instructions
         case ExpressionStmt(expression=expression):
-            instructions = generate_expression_ir(scope, expression)
             result_type = get_expression_type(scope, expression)
+            instructions = generate_expression_ir(scope, expression, result_type)
             if expand_type(scope, result_type).name != "void":
                 instructions.append(DiscardValue(result_type, span=span))
             return instructions

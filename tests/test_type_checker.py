@@ -15,12 +15,12 @@ class TypeCheckerTests(unittest.TestCase):
             class Person { car Car }
             function make() Person { return Person{Car{1}} }
         """
+        check_program(parse(declarations + "function main() { Car{1}.stop() }"))
         for body in [
             "x := make().car.speed",
             "make().car.speed = 2",
             "x := Car{1}.speed",
             "n := 1\nx := Car{n}.speed",
-            "Car{1}.stop()",
             "make().car.stop()",
         ]:
             with self.subTest(body=body), self.assertRaisesRegex(SourceError, "temporary"):
@@ -42,12 +42,12 @@ class TypeCheckerTests(unittest.TestCase):
                 identity(&c).speed = copy.speed
                 speed := &borrow(&c).speed
                 borrow(&c).stop()
+                identity(c).stop()
                 value := (*identity(&c)).speed
         """
         check_program(parse(declarations + "}"))
-        for body in ["x := identity(c).speed", "identity(c).stop()"]:
-            with self.subTest(body=body), self.assertRaisesRegex(SourceError, "temporary"):
-                check_program(parse(declarations + body + "\n}"))
+        with self.assertRaisesRegex(SourceError, "temporary"):
+            check_program(parse(declarations + "x := identity(c).speed\n}"))
 
     def test_while_scope(self):
         self.check("""
@@ -320,15 +320,14 @@ class TypeCheckerTests(unittest.TestCase):
         self.assertEqual([p.name for p in convert.parameters], ["this", "a", "b"])
         receiver, = display.parameters
         self.assertEqual(receiver.name, "this")
-        self.assertEqual(receiver.type.name, "pointer")
-        instance, = receiver.type.arguments
+        instance = receiver.type
         self.assertEqual(instance.name, "Box")
         self.assertEqual([t.name for t in instance.arguments], ["T"])
-        self.assertEqual(convert.generic_paths, {"T": [(0, 0, 0)], "U": [(1,)], "V": [(2,)]})
+        self.assertEqual(convert.generic_paths, {"T": [(0, 0)], "U": [(1,)], "V": [(2,)]})
 
     def test_non_generic_method(self):
         program = parse("class Person { speak(to_say: string) {} }")
         speak, = program.declarations[0].methods
         self.assertEqual(speak.generic_parameters, [])
         self.assertEqual([p.name for p in speak.parameters], ["this", "to_say"])
-        self.assertEqual(speak.parameters[0].type.arguments[0].name, "Person")
+        self.assertEqual(speak.parameters[0].type.name, "Person")
