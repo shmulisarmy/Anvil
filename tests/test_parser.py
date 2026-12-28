@@ -64,7 +64,7 @@ class ParserTests(unittest.TestCase):
         program = parse("""type Number = int
 type Vector = List[int]
 type Truck[T] = List[T]
-function main() {}""", "aliases.code")
+function main() {}""", "aliases.anvil")
         number, vector, truck, main = program.declarations
         integer = ast.TypeRef("int")
         t = ast.TypeRef("T")
@@ -230,6 +230,6 @@ function main() {}""", "aliases.code")
 
     def test_error_location(self):
         with self.assertRaises(SyntaxError) as caught:
-            parse("function main() void {\n  x := add(1, )\n}", "bad.code")
+            parse("function main() void {\n  x := add(1, )\n}", "bad.anvil")
         error = caught.exception
-        self.assertEqual((error.filename, error.lineno, error.offset), ("bad.code", 2, 15))
+        self.assertEqual((error.filename, error.lineno, error.offset), ("bad.anvil", 2, 15))

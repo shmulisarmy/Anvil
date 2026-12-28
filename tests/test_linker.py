@@ -127,7 +127,7 @@ class LinkerTests(unittest.TestCase):
     def test_overloaded_operator_expands_before_relocation(self):
         from pathlib import Path
         from lower_ir import get_size
-        instances = lower((Path(__file__).resolve().parents[1] / "examples" / "interfaces" / "addable.code").read_text())
+        instances = lower((Path(__file__).resolve().parents[1] / "examples" / "interfaces" / "addable.anvil").read_text())
         main = instances[0]
         overload = next(i for i in instances if i.declaration.name == "__add__")
         operations = [op for i in instances for op in i.sized_instructions if isinstance(op, ir.BinaryOperation)]

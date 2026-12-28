@@ -49,6 +49,6 @@ class FormatterTests(unittest.TestCase):
             }"""
         output = io.StringIO()
         with (patch.object(Path, "read_text", return_value=source), redirect_stderr(output),
-              patch.object(sys, "argv", ["main.py", "generic.code"])):
+              patch.object(sys, "argv", ["main.py", "generic.anvil"])):
             cli()
         self.assertEqual(parse(output.getvalue()), parse(source))

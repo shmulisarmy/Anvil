@@ -75,7 +75,7 @@ exec "$app/python" -E -s -S -B "$app/main.py" "$@"
 LAUNCH
 chmod +x "$stage/app/anvil"
 app="$stage/app"
-if ! "$app/python" -E -s -S -B "$app/main.py" "$app/examples/fibonacci.code" > "$stage/result" 2> "$stage/log"; then
+if ! "$app/python" -E -s -S -B "$app/main.py" "$app/examples/fibonacci.anvil" > "$stage/result" 2> "$stage/log"; then
     cat "$stage/log" >&2
     exit 1
 fi

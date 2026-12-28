@@ -20,6 +20,6 @@ Follow code references and refresh changed anchors when editing a note.
 
 ## Verification
 
-Check the opening label, numbered chapter separators and both fades of the lists title at 5:21 and 5:33 for residual lettering. Verify the player, chapter times, README links and video seeking after publication. Verify claims against current modules and run relevant examples before describing results as current.
+Check that commands and the final menu show .anvil filenames. Check the opening label, numbered chapter separators and both fades of the lists title at 5:21 and 5:33 for residual lettering. Verify the player, chapter times, README links and video seeking after publication. Verify claims against current modules and run relevant examples before describing results as current.
 
 ## Child DOX Index

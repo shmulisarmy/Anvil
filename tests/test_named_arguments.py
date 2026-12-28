@@ -20,7 +20,7 @@ function pair[T: any, U: any](first T, second U) Pair[T, U] {
 
 class NamedArgumentTests(unittest.TestCase):
     def check(self, body, declarations=PAIR):
-        program = parse(declarations + "\nfunction main() {\n" + body + "\n}", "args.code")
+        program = parse(declarations + "\nfunction main() {\n" + body + "\n}", "args.anvil")
         check_program(program)
         return program.get_declaration("main").body
 

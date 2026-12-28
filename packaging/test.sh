@@ -21,10 +21,10 @@ rm bin/curl
 sh install.sh </dev/null
 runner="$HOME/.local/bin/anvil"
 examples="$HOME/.local/share/anvil/app/examples"
-test -f "$examples/../reference/interfaces/invalid_wrapper.code"
-for file in "$examples"/*.code; do
+test -f "$examples/../reference/interfaces/invalid_wrapper.anvil"
+for file in "$examples"/*.anvil; do
     "$runner" "$file" </dev/null >/dev/null 2>log || { cat log; exit 1; }
 done
-cat "$examples/fibonacci.code" > "my file.code"
-test "$("$runner" --ir "my file.code" 2>log)" = 5
+cat "$examples/fibonacci.anvil" > "my file.anvil"
+test "$("$runner" --ir "my file.anvil" 2>log)" = 5
 echo "Installer checks passed"

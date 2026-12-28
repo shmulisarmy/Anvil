@@ -1,6 +1,6 @@
 # Anvil
 
-Anvil is a small, statically typed language with a bytecode compiler and virtual machine. Run a `.code` file, inspect the bytecode, and follow each instruction as it changes the stack and heap.
+Anvil is a small, statically typed language with a bytecode compiler and virtual machine. Run an `.anvil` file, inspect the bytecode, and follow each instruction as it changes the stack and heap.
 
 ## Try it
 
@@ -10,7 +10,7 @@ Paste this into a terminal from **any directory** on macOS or Linux. You don't n
 ( f=$(mktemp) || exit 1; trap 'rm -f "$f"' EXIT; curl -fsSL https://raw.githubusercontent.com/shmulisarmy/Anvil/master/dist/install-anvil.sh -o "$f" && sh "$f" )
 ```
 
-Choose **fibonacci.code** from the 20 examples. You'll see the source followed by `5`. Try **fib-more.code** to run the same function on inputs 5 through 10.
+Choose **fibonacci.anvil** from the 20 examples. You'll see the source followed by `5`. Try **fib-more.anvil** to run the same function on inputs 5 through 10.
 
 [Inspect the installer](dist/install-anvil.sh) · [Browse the examples](examples)
 
@@ -27,10 +27,10 @@ Run `anvil` from any folder to open the picker again. If your shell cannot find 
 Copy an example to your current directory, edit it, and run it.
 
 ```sh
-cp ~/.local/share/anvil/app/examples/fibonacci.code ./my-first.code
-~/.local/bin/anvil my-first.code
-~/.local/bin/anvil --ir my-first.code
-~/.local/bin/anvil --debug my-first.code
+cp ~/.local/share/anvil/app/examples/fibonacci.anvil ./my-first.anvil
+~/.local/bin/anvil my-first.anvil
+~/.local/bin/anvil --ir my-first.anvil
+~/.local/bin/anvil --debug my-first.anvil
 ```
 
 `--ir` shows specialized instructions. `--debug` adds the VM trace and memory state. Program output goes to stdout. The compiler writes source listings and diagnostics to stderr.
@@ -46,7 +46,7 @@ Reinstalling replaces the bundled files under `~/.local/share/anvil`. Save your 
 Run `sh install.sh` from the repository root or use Python 3.14 directly.
 
 ```sh
-python3.14 -B main.py examples/fibonacci.code
+python3.14 -B main.py examples/fibonacci.anvil
 python3.14 -B -m unittest discover -s tests -p test_main.py
 ```
 

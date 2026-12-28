@@ -11,7 +11,7 @@ from type_checker import check_program
 
 class IRSpanTests(unittest.TestCase):
     def test_nested_expressions_and_instruction_links(self):
-        program = parse("function main() {\n    x := 1 + 2 * 3\n}", "/my project/main.code")
+        program = parse("function main() {\n    x := 1 + 2 * 3\n}", "/my project/main.anvil")
         check_program(program)
         fn = program.get_declaration("main")
         code = generate_block_ir(fn.body)
@@ -21,8 +21,8 @@ class IRSpanTests(unittest.TestCase):
         self.assertEqual(code[2], ir.LoadConstant(1))
         self.assertNotIn("span", repr(code[2]))
         listing = format_ir(fn, code, color=True)
-        self.assertEqual(listing.count("main.code:2\033"), 1)
-        self.assertIn("cursor://file/my%20project/main.code:2:14", listing)
+        self.assertEqual(listing.count("main.anvil:2\033"), 1)
+        self.assertIn("cursor://file/my%20project/main.anvil:2:14", listing)
 
     def test_field_read_and_assignment(self):
         program = parse("""

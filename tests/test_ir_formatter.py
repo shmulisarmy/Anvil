@@ -9,13 +9,13 @@ from parser import parse
 
 class IRFormatterTests(unittest.TestCase):
     def test_source_link_opens_statement_in_cursor(self):
-        fn = parse("function main() {\n    a := 1\n}", "/my project/main.code").get_declaration("main")
+        fn = parse("function main() {\n    a := 1\n}", "/my project/main.anvil").get_declaration("main")
         args = fn, [ir.LoadConstant(1, span=fn.body.statements[0].span)]
         plain = format_ir(*args)
-        self.assertIn("// main.code:2  a := 1", plain)
+        self.assertIn("// main.anvil:2  a := 1", plain)
         self.assertNotIn("\033", plain)
         colored = format_ir(*args, color=True)
-        self.assertIn("\033]8;;cursor://file/my%20project/main.code:2:5\033\\", colored)
+        self.assertIn("\033]8;;cursor://file/my%20project/main.anvil:2:5\033\\", colored)
         self.assertIn("\033]8;;\033\\  a := ", colored)
 
     def test_highlighting_preserves_columns_and_label_targets(self):

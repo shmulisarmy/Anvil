@@ -21,7 +21,7 @@ class MainTests(unittest.TestCase):
             function main() void {}
         """
         with patch.object(Path, "read_text", return_value=source), redirect_stderr(io.StringIO()):
-            program = run_file(Path("generic.code"))
+            program = run_file(Path("generic.anvil"))
         self.assertEqual(program.get_declaration("Box").generic_paths, {"T": [(0,)]})
         self.assertEqual(program.get_declaration("Pair").generic_paths, {"T": [(0, 0), (2,)], "U": [(1,)]})
         self.assertEqual(program.get_declaration("pick").generic_paths, {"T": [(0, 0), (1,)]})
@@ -37,7 +37,7 @@ class MainTests(unittest.TestCase):
               patch.dict(os.environ, TERM="xterm", NO_COLOR=""),
               patch.object(console, "isatty", return_value=True),
               redirect_stderr(console), redirect_stdout(console)):
-            run_file(Path("program.code"))
+            run_file(Path("program.anvil"))
         expected = Formatter(color=True).format(parse(source))
         self.assertEqual(console.getvalue(), expected + "\n\n73\n")
 
@@ -46,7 +46,7 @@ class MainTests(unittest.TestCase):
 
         compiler = Path(__file__).resolve().parents[1] / "main.py"
         with TemporaryDirectory() as d:
-            path = Path(d) / "my example.code"
+            path = Path(d) / "my example.anvil"
             path.write_text("function print[T:any](x T) { !!Builtin }\nfunction main() { print(73) }")
             result = subprocess.run([sys.executable, "-B", compiler, "--ir", path.name],
                                     cwd=d, text=True, capture_output=True, check=True)
@@ -66,13 +66,13 @@ class MainTests(unittest.TestCase):
 
         with TemporaryDirectory() as d:
             root = Path(d)
-            good = root / "examples" / "my example.code"
+            good = root / "examples" / "my example.anvil"
             good.parent.mkdir()
             good.write_text("function main() {}")
-            (root / "library.code").write_text("function helper() {}")
-            (root / "broken.code").write_text("function main() {")
-            (root / "bad.code").write_text("function main() { missing = 3 }")
-            (root / "args.code").write_text("function main(x int) {}")
+            (root / "library.anvil").write_text("function helper() {}")
+            (root / "broken.anvil").write_text("function main() {")
+            (root / "bad.anvil").write_text("function main() { missing = 3 }")
+            (root / "args.anvil").write_text("function main(x int) {}")
             (root / "other.txt").write_text("function main() {}")
             with patch("main.Vm.run") as run, redirect_stderr(io.StringIO()) as listing:
                 self.assertEqual(list(runnable_files(root)), [good])
@@ -83,8 +83,8 @@ class MainTests(unittest.TestCase):
         import os
         from main import cli
 
-        path = Path(__file__).resolve().parents[1] / "examples/interfaces/addable.code"
-        for args in ([], ["missing.code"], ["main.py"]):
+        path = Path(__file__).resolve().parents[1] / "examples/interfaces/addable.anvil"
+        for args in ([], ["missing.anvil"], ["main.py"]):
             with (self.subTest(args=args), patch.object(sys, "argv", ["main.py", "--ir", *args]),
                   patch.dict(os.environ, TERM="dumb"), patch("main.runnable_files", return_value=[path]) as discover,
                   patch.object(sys, "stdin", io.StringIO("9\n1\n")), redirect_stderr(io.StringIO()),
@@ -94,7 +94,7 @@ class MainTests(unittest.TestCase):
                 cli()
                 discover.assert_called_once_with(path.parents[1])
                 self.assertIn("Select a file to run from examples", sys.stderr.getvalue())
-                self.assertIn("  1  interfaces/addable.code", sys.stderr.getvalue())
+                self.assertIn("  1  interfaces/addable.anvil", sys.stderr.getvalue())
                 self.assertEqual(sys.stderr.getvalue().splitlines().count("function main() {"), 1)
                 run.assert_called_once()
                 self.assertIn("IR  main()", sys.stderr.getvalue())
@@ -105,4 +105,4 @@ class MainTests(unittest.TestCase):
 
         with (patch.dict(os.environ, TERM="dumb"), patch.object(sys, "stdin", io.StringIO("\n")),
               redirect_stderr(io.StringIO())):
-            self.assertIsNone(select_file([Path("main.code")]))
+            self.assertIsNone(select_file([Path("main.anvil")]))

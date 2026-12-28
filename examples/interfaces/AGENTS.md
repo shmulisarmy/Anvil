@@ -6,7 +6,7 @@ Exercise interface type checking.
 
 ## Ownership
 
-addable.code and speaker.code use strings. invalid_wrapper.code demonstrates a missing constraint.
+addable.anvil and speaker.anvil use strings. invalid_wrapper.anvil demonstrates a missing constraint.
 
 ## Local Contracts
 
@@ -14,7 +14,7 @@ Keep the invalid case invalid. The installer moves this directory to app/referen
 
 ## Work Guidance
 
-Check tests/test_main.py before renaming addable.code.
+Check tests/test_main.py before renaming addable.anvil.
 
 ## Verification
 

@@ -6,7 +6,7 @@ Build a single-file installer that works from any directory.
 
 ## Ownership
 
-build.sh embeds compiler sources and examples into the installer. test.sh exercises a temporary HOME. The shared installation logic lives in ../install.sh.
+build.sh embeds compiler sources and .anvil examples into the installer. test.sh exercises a temporary HOME. The shared installation logic lives in ../install.sh.
 
 ## Local Contracts
 

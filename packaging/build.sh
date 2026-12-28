@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 archive=$(mktemp)
 trap 'rm -f "$archive" "$archive.b64"' EXIT
-COPYFILE_DISABLE=1 tar -czf "$archive" ./*.py examples/*.code examples/interfaces/*.code
+COPYFILE_DISABLE=1 tar -czf "$archive" ./*.py examples/*.anvil examples/interfaces/*.anvil
 cat <<'HEADER'
 #!/bin/sh
 set -eu

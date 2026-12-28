@@ -10,7 +10,7 @@ Match test modules to parser, checker, lowering, linker, heap, formatting and CL
 
 ## Local Contracts
 
-Run discovery from the repository root so imports and example paths resolve. Preserve positive and intentional diagnostic cases.
+Run discovery from the repository root so imports and example paths resolve. Use .anvil filenames for source fixtures and CLI arguments. Preserve positive and intentional diagnostic cases.
 
 ## Work Guidance
 

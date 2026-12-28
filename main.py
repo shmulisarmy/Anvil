@@ -29,8 +29,8 @@ class CheckErrors(Exception):
 
 
 def compile_file(path: Path, *, show_source=False, show_ir=False, debug=False):
-    if path.suffix != ".code":
-        raise SourceError(f"Expected a .code file, got {path}", None)
+    if path.suffix != ".anvil":
+        raise SourceError(f"Expected an .anvil file, got {path}", None)
     program = parse(path.read_text(encoding="utf-8"), str(path))
     if show_source or debug:
         # Render before type checking fills in inferred type arguments.
@@ -91,7 +91,7 @@ def runnable_files(root: Path):
                             if not name.startswith(".") and name not in {"node_modules", "__pycache__", "venv"})
         for name in sorted(files):
             path = directory / name
-            if name.startswith(".") or path.suffix != ".code" or path.is_symlink() or not path.is_file():
+            if name.startswith(".") or path.suffix != ".anvil" or path.is_symlink() or not path.is_file():
                 continue
             try:
                 compile_file(path)
@@ -135,9 +135,9 @@ def select_file(paths: list[Path]) -> Path | None:
 
 
 def cli():
-    parser = argparse.ArgumentParser(prog="anvil", description="Compile and run an Anvil .code file.")
+    parser = argparse.ArgumentParser(prog="anvil", description="Compile and run an Anvil program.")
     parser.add_argument("file", nargs="?", type=Path,
-                        help="Path to a .code program, or omit to select a file from examples")
+                        help="Path to an .anvil program, or omit to select a file from examples")
     parser.add_argument("--ir", action="store_true", help="Show specialized instructions on stderr")
     parser.add_argument("--debug", action="store_true", help="Show IR, VM trace and memory on stderr")
     args = parser.parse_args()
@@ -162,11 +162,11 @@ def cli():
             if not interactive:
                 raise SystemExit(1)
         elif not interactive:
-            parser.error("Provide a .code file or run in a terminal to choose one")
+            parser.error("Provide an .anvil file or run in a terminal to choose one")
 
         paths = [file.relative_to(EXAMPLES) for file in runnable_files(EXAMPLES)]
         if not paths:
-            parser.exit(1, f"No runnable .code programs found in {EXAMPLES}\n")
+            parser.exit(1, f"No runnable .anvil programs found in {EXAMPLES}\n")
         try:
             path = select_file(paths)
         except KeyboardInterrupt:

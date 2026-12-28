@@ -5,7 +5,7 @@
 The question for each operation is whether we need a value or a place to put one.
 These are my expectations from the source, independent of the test interpreter.
 
-| main.code | Expected stack behavior |
+| main.anvil | Expected stack behavior |
 | --- | --- |
 | 393 | Start at game. Step through players, first and name. Read just the string. |
 | 395–396 | Copy one whole Person into snapshot. For the write, pass the address of players and index 1 to at. From the returned pointer, step through car, engine and fuel. Push 6 and store without reading fuel. |

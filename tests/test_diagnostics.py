@@ -1,5 +1,6 @@
 import io
 import runpy
+import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -29,11 +30,11 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(call.arguments[0].span.text, 'x.item')
 
     def test_unknown_class(self):
-        func, = parse('function f() {\n    return Person{}\n}', 'test.code').declarations
+        func, = parse('function f() {\n    return Person{}\n}', 'test.anvil').declarations
         with self.assertRaises(SourceError) as caught:
             get_expression_type(func.body, func.body.statements[0].value)
         error = caught.exception
-        self.assertEqual(error.format(), "test.code:2:12: error: Unknown name 'Person'\n"
+        self.assertEqual(error.format(), "test.anvil:2:12: error: Unknown name 'Person'\n"
                          "2 |     return Person{}\n  |            ^^^^^^")
         self.assertIn('return \033[1;31mPerson\033[0m{}', error.format(color=True))
 
@@ -45,8 +46,8 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_eof(self):
         with self.assertRaises(SourceError) as caught:
-            parse('function f() {\n', 'test.code')
-        self.assertEqual(caught.exception.format(), "test.code:2:1: error: Expected '}'\n2 | \n  | ^")
+            parse('function f() {\n', 'test.anvil')
+        self.assertEqual(caught.exception.format(), "test.anvil:2:1: error: Expected '}'\n2 | \n  | ^")
 
     def test_highlight_range(self):
         self.assertEqual(highlight_range('a + b', 2, 3), 'a \033[1;31m+\033[0m b')
@@ -58,7 +59,8 @@ class DiagnosticTests(unittest.TestCase):
             stderr = io.StringIO()
             with patch.object(Path, 'read_text', return_value=source), redirect_stdout(io.StringIO()), redirect_stderr(stderr):
                 with self.assertRaises(SystemExit) as caught:
-                    runpy.run_path(str(Path(__file__).resolve().parents[1] / 'main.py'))
+                    with patch.object(sys, "argv", ["main.py", "main.anvil"]):
+                        runpy.run_path(str(Path(__file__).resolve().parents[1] / "main.py"), run_name="__main__")
             self.assertEqual(caught.exception.code, 1)
             self.assertIn(message, stderr.getvalue())
             self.assertNotIn('Traceback', stderr.getvalue())
@@ -77,9 +79,10 @@ function main() void {
         stderr = io.StringIO()
         with patch.object(Path, "read_text", return_value=source), redirect_stdout(io.StringIO()), redirect_stderr(stderr):
             with self.assertRaises(SystemExit) as caught:
-                runpy.run_path(str(Path(__file__).resolve().parents[1] / "main.py"))
+                with patch.object(sys, "argv", ["main.py", "main.anvil"]):
+                    runpy.run_path(str(Path(__file__).resolve().parents[1] / "main.py"), run_name="__main__")
         self.assertEqual(caught.exception.code, 1)
         output = stderr.getvalue()
         self.assertEqual(output.count("Expected int, got string"), 2)
-        self.assertIn('main.code:6:18:', output)
+        self.assertIn('main.anvil:6:18:', output)
         self.assertIn('6 |         b.item = "3"\n  |                  ^^^', output)

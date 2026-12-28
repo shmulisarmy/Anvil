@@ -198,7 +198,7 @@ class LowerIRTests(unittest.TestCase):
 
     def test_concrete_operators_and_interface_methods(self):
         examples = Path(__file__).resolve().parents[1] / "examples" / "interfaces"
-        instances = lower((examples / "addable.code").read_text())
+        instances = lower((examples / "addable.anvil").read_text())
         adds = [i for i in instances if i.declaration.name == "add"]
         overload, = [i for i in instances if i.declaration.name == "__add__"]
         counter = ClassType(overload.declaration.parent_scope, [])
@@ -208,7 +208,7 @@ class LowerIRTests(unittest.TestCase):
             t, = i.type_arguments
             function_id = overload.function_id if t == counter else None
             self.assertIn(ir.BinaryOperation("+", t, t, function_id=function_id), i.instructions)
-        speakers = lower((examples / "speaker.code").read_text())
+        speakers = lower((examples / "speaker.anvil").read_text())
         self.assertEqual([i.declaration.name for i in speakers],
                          ["main", "introduce", "speak", "name", "print"])
         self.assertEqual([op.function_id for op in speakers[1].sized_instructions

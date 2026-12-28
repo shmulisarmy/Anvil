@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Use Anvil for the project name and anvil for the executable. Compile .code programs to bytecode and run them on the bundled VM. The README is the entry point for people trying the language.
+Use Anvil for the project name and anvil for the executable. Compile .anvil programs to bytecode and run them on the bundled VM. The README is the entry point for people trying the language.
 
 ## Ownership
 
-- Root owns the README, install.sh, main.code and compiler modules. The child index covers examples, tests, packaging, notes and video production.
+- Root owns the README, install.sh, main.anvil and compiler modules. The child index covers examples, tests, packaging, notes and video production.
 - Start at main.py for CLI behavior and pipeline order. Follow parser.py and ast_nodes.py for syntax, pre_compile.py, compile.py and type_checker.py for semantic checks, generate_ir.py and lower_ir.py for instructions, linker.py for targets, and vm.py, heap.py and builtin_functions.py for execution. Inspect formatter.py and ir_formatter.py for display changes.
 
 ## Local Contracts
@@ -23,7 +23,7 @@ Use Anvil for the project name and anvil for the executable. Compile .code progr
 
 ## Verification
 
-Run Python 3.14 with -B from the root. Use python3.14 -B main.py examples/fibonacci.code for a smoke test and python3.14 -B -m unittest discover -s tests for the suite. Check failures against the working baseline before attributing them to a change.
+Run Python 3.14 with -B from the root. Use python3.14 -B main.py examples/fibonacci.anvil for a smoke test and python3.14 -B -m unittest discover -s tests for the suite. Check failures against the working baseline before attributing them to a change.
 
 ## Child DOX Index
 

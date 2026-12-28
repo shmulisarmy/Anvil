@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Distribute the compiler and examples.
+Distribute the compiler and .anvil examples.
 
 ## Ownership
 

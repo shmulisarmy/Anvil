@@ -6,7 +6,7 @@ Supply runnable programs for the CLI picker and film.
 
 ## Ownership
 
-Top-level .code files ship as examples. The interfaces subfolder ships separately.
+Top-level .anvil files ship as examples. The interfaces subfolder ships separately.
 
 ## Local Contracts
 
