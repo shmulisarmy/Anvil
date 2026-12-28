@@ -94,6 +94,18 @@ def builtin_list_append(type_args: Sequence[Type], stack: list[int | Type | Heap
     length+=1
     stack[pointer_to_list] = length
 
+def builtin_get_item(type_args: Sequence[Type], stack: list[int | Type | HeapPointer], heap: Heap) -> None:
+    size = get_size(type_args[0])
+    index = stack.pop()
+    assert isinstance(index, int)
+    pointer_to_list = stack.pop()
+    assert isinstance(pointer_to_list, int)
+    length = stack[pointer_to_list]
+    assert isinstance(length, int)
+    assert index < length
+    slot = stack[pointer_to_list+2].mem+(size*index)
+    stack.extend(heap[slot:slot+size])
+    
 
 
 type BuiltinHandler = Callable[[Sequence[Type], list[int | Type | HeapPointer], Heap], None]
@@ -104,4 +116,6 @@ BUILTINS: dict[str, BuiltinHandler] = {
     "realloc": builtin_realloc,
     "new": builtin_new,
     "list_append": builtin_list_append,
+    "get_item": builtin_get_item
+,
 }

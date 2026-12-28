@@ -36,16 +36,16 @@ function list_append[T:any](list pointer[List[T]], item T){
     !!Builtin
 }
 
+function get_item[T:any](list pointer[List[T]], index int)T{
+    !!Builtin
+}
+
 
 
 class List[T:any]{
     len int
     cap int
     mem pointer[T]
-
-
-
-
 }
 
 
@@ -166,6 +166,7 @@ function main() {
         p_id=p_id+1
     }
     print(people)
+    print(get_item(&people, 0))
     
 
 
