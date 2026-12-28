@@ -1,0 +1,18 @@
+interface Addable {
+    __add__(other Self) Self
+}
+function double[T: Addable](x T) T {
+    return x + x
+}
+class Score {
+    pts int
+    __add__(other Self) Self {
+        return Score{this.pts + other.pts}
+    }
+}
+function main() {
+    print(double(21))
+    print(double(Score{21}))
+}
+
+function print[T: any](item T) { !!Builtin }

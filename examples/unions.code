@@ -1,0 +1,13 @@
+class Run {
+    hits int
+    rate int
+}
+type Result = union[int, Run]
+function main() {
+    best Result = 42
+    print(best)
+    best = Run{7, 6}
+    print(best)
+}
+
+function print[T: any](item T) { !!Builtin }

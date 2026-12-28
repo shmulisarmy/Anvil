@@ -1,0 +1,118 @@
+hello
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+4
+res is 
+6
+res is 
+16
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+26
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+4
+res is 
+6
+res is 
+16
+res is 
+42
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+4
+res is 
+6
+res is 
+16
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+26
+res is 
+68
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+4
+res is 
+6
+res is 
+16
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+26
+res is 
+4
+res is 
+6
+res is 
+4
+res is 
+10
+res is 
+4
+res is 
+6
+res is 
+16
+res is 
+42
+res is 
+110
+2
+3
+4
+5
+6
+7
+8
+9
+10

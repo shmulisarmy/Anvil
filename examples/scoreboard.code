@@ -1,0 +1,26 @@
+class Score { pts int }
+function points(n int) Score {
+    return Score{n * 14}
+}
+function main() {
+    p := malloc[Score](1)
+    board := List[Score]{0, 1, p}
+    n := 1
+    while n <= 3 {
+        list_append(&board, points(n))
+        print(board)
+        n = n + 1
+    }
+    free(board.mem)
+}
+
+class List[T: any] {
+    len int
+    cap int
+    mem pointer[T]
+}
+
+function print[T: any](item T) { !!Builtin }
+function malloc[T: any](n int) pointer[T] { !!Builtin }
+function list_append[T: any](l pointer[List[T]], item T) { !!Builtin }
+function free[T: any](p pointer[T]) { !!Builtin }

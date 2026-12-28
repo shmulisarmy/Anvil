@@ -1,57 +1,8 @@
-function print[T: any](item: T) {
-    !!Builtin
+interface Addable{
+    __add__(other Self) Self
 }
-
-interface any{}
-
-class Person{
-    name string
-    age int
-
-    __add__(other Person) Person{
-        return other
-    }
-
-
-
-    speak(to_say: string){
-        print(this)
-        print(" is saying ")
-        print(to_say)
-    }
-
-
-    
-}
-
-
-
-class Person2{
-    name string2
-    age int
-}
-
-
-
-function get_person() {
-    return Person{name: "Alex", age: 30}
-}
-
-function get_person_wrapper() {
-    return get_person()
-}
-
-
-class Box[T: any]{
-    item1 T
-    item2 T
-
-
-    display(){
-        print(this.item1)
-        print(this.item2)
-    }
-
+function generic_add[T: Addable](a T, b T) T{
+    return a + b
 }
 
 function add(a int, b int) int{
@@ -59,84 +10,204 @@ function add(a int, b int) int{
 }
 
 
-interface Addable {
-    __add__(other Self) Self
+class Person{
+    id union[int, pointer[Person]]
+    age int
+
+    __add__(other Self) Self {
+        this.age = this.age + other.age
+        return this
+    }
 }
 
 
-interface Comare {
-    __eq__(other Self) bool
-}
+class Car[GasKind:any]{
+    milage int
+    gas GasKind
 
-
-
-
-function generic_compare[T1: Comare, T2: Comare](a T1, b T2){
-    return a == a
-}
-
-
-
-
-
-function generic_add[T: Addable](a T, b T) T{
-    return a + b
-}
-
-type U2 = union[int, Person]
-type U = union[string, U2]
-function gives_string_or_int() U {
-    if 1 > 2{
-        return "hey"
-    } 
-    return 2
-
+    __add__(other Self) Self {
+        return this
+    }
 }
 
 
 
+function list_append[T:any](list pointer[List[T]], item T){
+    !!Builtin
+}
 
-
-type Number = int
-type Vector = List[int]
-type Truck[T] = List[T]
-
-
-
-
-
-
-function is_smart_and_can_infer_generics_recursively[T:any](a Box[T]){
-    return a.item1
+function get_item[T:any](list pointer[List[T]], index int)T{
+    !!Builtin
 }
 
 
 
-
-type Int_box = Box[int]
-type P = Person
-
-
-function main() {
-    a := 1
-    p := &a
-    b := *p
+class List[T:any]{
+    len int
+    cap int
+    mem pointer[T]
 }
 
 
 
-function get_u[T: any]()union[int, T]{
+interface Thing{
+    __add__(item T) Self
+
+}
+
+function retrns_nion()union[int, Person]{
     return 1
 }
 
-
-class List[T: any] {
-    append(item T){
-        !!Builtin
-    }
-
-    get_item(index int) T {
-        !!Builtin
-    }
+type U = union[int, Person]
+function takes_union[T:any](u union[int, T]){
 
 }
+
+function takes_double_union(u union[union[int, string]]){
+
+}
+
+
+function print[T:any](item T){
+    !!Builtin
+}
+
+
+function malloc[T:any](amount int)pointer[T]{
+    !!Builtin
+}
+
+function realloc[T:any](p: pointer[T], amount int)pointer[T]{
+    !!Builtin
+}
+
+
+function free[T:any](p: pointer[T]){
+    !!Builtin
+}
+
+function new[T:any](value T)pointer[T]{
+    !!Builtin
+}
+
+
+
+function fib(n int)int{
+    if n <= 2{
+        return n
+    }
+    res :=  fib(n-1) + fib(n-2)
+    return res
+}
+
+
+
+class Pair{
+    first int
+    second int
+}
+
+
+
+
+
+
+function one_less(n int) int{
+    print(n)
+
+    r int = n
+    
+    if n == 1{
+        return 1
+    }
+    return one_less(n-1)
+}
+
+
+
+
+
+
+
+
+
+
+
+function main() {
+    person_heap_pointer := new(Person{id: 1, age: 53})
+    print(person_heap_pointer.age)
+
+
+    l := List{
+        0, 10, malloc[int](10)
+    }
+
+
+    v := 0
+    while v < 100{
+        list_append(&l, v)
+        v = v+1
+    }
+    print(l)
+
+
+
+    people := List[Person]{
+        1, 1, new(Person{id:1, age:23})
+    }
+   
+
+    p_id := 1
+    while p_id < 10{
+        list_append(&people, 
+            Person{id:p_id, age: 23}
+        )
+        p_id=p_id+1
+    }
+    print(people)
+    print(get_item(&people, 0))
+    
+
+
+    one_less(100)
+    f := 1
+    while f < 10{
+        f = f+1
+        print(f)
+        print(fib(f))
+    }
+    c := Car{1, Pair{1, 1}}
+    person := Person{id: 1, age: 23}
+    person2 := Person{id: 2, age: 28}
+    person3 := person+person2
+    print(1)
+    print(person)
+    print(c)
+    person.id = 2
+    p := Person{
+        id: 1,
+        age: 23
+    }
+    a := 0
+    while a < 10{
+        a = a+1
+    }
+    pp := &p
+    age := p.age
+    pp.age
+    c := Car{
+        milage: 100,
+        gas: 100
+    }
+    print(person.id)
+
+
+    free(person_heap_pointer)
+
+}
+
+
+
+
+

@@ -58,7 +58,7 @@ class DiagnosticTests(unittest.TestCase):
             stderr = io.StringIO()
             with patch.object(Path, 'read_text', return_value=source), redirect_stdout(io.StringIO()), redirect_stderr(stderr):
                 with self.assertRaises(SystemExit) as caught:
-                    runpy.run_path(str(Path(__file__).with_name('main.py')))
+                    runpy.run_path(str(Path(__file__).resolve().parents[1] / 'main.py'))
             self.assertEqual(caught.exception.code, 1)
             self.assertIn(message, stderr.getvalue())
             self.assertNotIn('Traceback', stderr.getvalue())
@@ -77,7 +77,7 @@ function main() void {
         stderr = io.StringIO()
         with patch.object(Path, "read_text", return_value=source), redirect_stdout(io.StringIO()), redirect_stderr(stderr):
             with self.assertRaises(SystemExit) as caught:
-                runpy.run_path(str(Path(__file__).with_name("main.py")))
+                runpy.run_path(str(Path(__file__).resolve().parents[1] / "main.py"))
         self.assertEqual(caught.exception.code, 1)
         output = stderr.getvalue()
         self.assertEqual(output.count("Expected int, got string"), 2)

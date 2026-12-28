@@ -1,0 +1,12 @@
+function countdown(n int) {
+    print(n)
+    if n == 1 {
+        return
+    }
+    countdown(n - 1)
+}
+function main() {
+    countdown(100)
+}
+
+function print[T: any](item T) { !!Builtin }

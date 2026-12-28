@@ -1,0 +1,15 @@
+class Run {
+    hits int
+    rate int
+}
+class Slot[T: any] {
+    value T
+}
+function main() {
+    a := Slot[int]{42}
+    b := Slot{Run{7, 6}}
+    print(a.value)
+    print(b.value)
+}
+
+function print[T: any](item T) { !!Builtin }

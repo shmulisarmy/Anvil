@@ -1,0 +1,380 @@
+Stack after each step, top on the right. F = function, ? = unwritten, pad = padding, undef = invalid.
+
+000 0:0 PushLocalPointer(offset=0) | locals unchanged
+    F0  [0, 0]
+
+001 0:1 LoadConstant(value=int) | locals unchanged
+    F0  [0, 0, int]
+
+002 0:2 LoadConstant(value=1) | locals unchanged
+    F0  [0, 0, int, 1]
+
+003 0:3 AddUnionPadding(full_union_size=3, type_inside=1) | locals unchanged
+    F0  [0, 0, int, 1, pad]
+
+004 0:4 LoadConstant(value=23) | locals unchanged
+    F0  [0, 0, int, 1, pad, 23]
+
+005 0:5 Store(target_type=4, value_type=4) | frame 0 [0:4] <- ['int', 1, 'pad', 23]
+    F0  []
+
+006 0:6 LoadConstant(value=1) | locals unchanged
+    F0  [1]
+
+007 0:7 LoadConstant(value=1) | locals unchanged
+    F0  [1, 1]
+
+008 0:8 BinaryOperation(operator="==", left_type=int, right_type=int) | locals unchanged
+    F0  [1]
+
+009 0:9 JumpIfZero(target=Label@13) | locals unchanged
+    F0  []
+
+010 0:10 LoadConstant(value="hello") | locals unchanged
+    F0  [5, 5, literal:hello, 0]
+
+011 0:11 PushFunctionReference(callee=print, type_arguments=(string,), function_id=1) | locals unchanged
+    F0  [5, 5, literal:hello, 0, fn1]
+
+012 0:12 CallFunctionWithParamStacSize(size=4) | frame 1 initialized with [5, 5, 'literal:hello', 0]
+    F0  []
+    F1  []
+
+013 1:0 builtin print | remove frame 1, return []
+    F0  []
+
+014 0:13 Label@13 | locals unchanged
+    F0  []
+
+015 0:14 PushLocalPointer(offset=4) | locals unchanged
+    F0  [4, 0]
+
+016 0:15 PushLocalPointer(offset=0) | locals unchanged
+    F0  [4, 0, 0, 0]
+
+017 0:16 Store(target_type=2, value_type=2) | frame 0 [4:6] <- [0, 0]
+    F0  []
+
+018 0:17 PushLocalPointer(offset=6) | locals unchanged
+    F0  [6, 0]
+
+019 0:18 PushLocalPointer(offset=0) | locals unchanged
+    F0  [6, 0, 0, 0]
+
+020 0:19 AddOffset(amount=3, new_size=1) | locals unchanged
+    F0  [6, 0, 3, 0]
+
+021 0:20 DereferenceInstruction(type=1) | locals unchanged
+    F0  [6, 0, 23]
+
+022 0:21 Store(target_type=1, value_type=1) | frame 0 [6:7] <- [23]
+    F0  []
+
+023 0:22 LoadConstant(value=1) | locals unchanged
+    F0  [1]
+
+024 0:23 LoadConstant(value=2) | locals unchanged
+    F0  [1, 2]
+
+025 0:24 PushFunctionReference(callee=add, type_arguments=(), function_id=2) | locals unchanged
+    F0  [1, 2, fn2]
+
+026 0:25 CallFunctionWithParamStacSize(size=2) | frame 2 initialized with [1, 2]
+    F0  []
+    F2  []
+
+027 2:0 PushLocalPointer(offset=0) | locals unchanged
+    F0  []
+    F2  [0, 2]
+
+028 2:1 DereferenceInstruction(type=1) | locals unchanged
+    F0  []
+    F2  [1]
+
+029 2:2 PushLocalPointer(offset=1) | locals unchanged
+    F0  []
+    F2  [1, 1, 2]
+
+030 2:3 DereferenceInstruction(type=1) | locals unchanged
+    F0  []
+    F2  [1, 2]
+
+031 2:4 BinaryOperation(operator="+", left_type=int, right_type=int) | locals unchanged
+    F0  []
+    F2  [3]
+
+032 2:5 ReturnInstruction(value_type=1) | remove frame 2, return [3]
+    F0  [3]
+
+033 0:26 DiscardValue(type=1) | locals unchanged
+    F0  []
+
+034 0:27 LoadConstant(value=1) | locals unchanged
+    F0  [1]
+
+035 0:28 LoadConstant(value=2) | locals unchanged
+    F0  [1, 2]
+
+036 0:29 PushFunctionReference(callee=generic_add, type_arguments=(int,), function_id=3) | locals unchanged
+    F0  [1, 2, fn3]
+
+037 0:30 CallFunctionWithParamStacSize(size=2) | frame 3 initialized with [1, 2]
+    F0  []
+    F3  []
+
+038 3:0 PushLocalPointer(offset=0) | locals unchanged
+    F0  []
+    F3  [0, 3]
+
+039 3:1 DereferenceInstruction(type=1) | locals unchanged
+    F0  []
+    F3  [1]
+
+040 3:2 PushLocalPointer(offset=1) | locals unchanged
+    F0  []
+    F3  [1, 1, 3]
+
+041 3:3 DereferenceInstruction(type=1) | locals unchanged
+    F0  []
+    F3  [1, 2]
+
+042 3:4 BinaryOperation(operator="+", left_type=int, right_type=int) | locals unchanged
+    F0  []
+    F3  [3]
+
+043 3:5 ReturnInstruction(value_type=1) | remove frame 3, return [3]
+    F0  [3]
+
+044 0:31 DiscardValue(type=1) | locals unchanged
+    F0  []
+
+045 0:32 PushLocalPointer(offset=0) | locals unchanged
+    F0  [0, 0]
+
+046 0:33 DereferenceInstruction(type=4) | locals unchanged
+    F0  [int, 1, pad, 23]
+
+047 0:34 PushLocalPointer(offset=0) | locals unchanged
+    F0  [int, 1, pad, 23, 0, 0]
+
+048 0:35 DereferenceInstruction(type=4) | locals unchanged
+    F0  [int, 1, pad, 23, int, 1, pad, 23]
+
+049 0:36 PushFunctionReference(callee=generic_add, type_arguments=(Person,), function_id=4) | locals unchanged
+    F0  [int, 1, pad, 23, int, 1, pad, 23, fn4]
+
+050 0:37 CallFunctionWithParamStacSize(size=8) | frame 4 initialized with ['int', 1, 'pad', 23, 'int', 1, 'pad', 23]
+    F0  []
+    F4  []
+
+051 4:0 PushLocalPointer(offset=0) | locals unchanged
+    F0  []
+    F4  [0, 4]
+
+052 4:1 DereferenceInstruction(type=4) | locals unchanged
+    F0  []
+    F4  [int, 1, pad, 23]
+
+053 4:2 PushLocalPointer(offset=4) | locals unchanged
+    F0  []
+    F4  [int, 1, pad, 23, 4, 4]
+
+054 4:3 DereferenceInstruction(type=4) | locals unchanged
+    F0  []
+    F4  [int, 1, pad, 23, int, 1, pad, 23]
+
+055 4:4 BinaryOperation(operator="+", left_type=Person, right_type=Person, function_id=8) | frame 8 initialized with ['int', 1, 'pad', 23, 'int', 1, 'pad', 23]
+    F0  []
+    F4  []
+    F8  []
+
+056 8:0 PushLocalPointer(offset=0) | locals unchanged
+    F0  []
+    F4  []
+    F8  [0, 8]
+
+057 8:1 DereferenceInstruction(type=4) | locals unchanged
+    F0  []
+    F4  []
+    F8  [int, 1, pad, 23]
+
+058 8:2 ReturnInstruction(value_type=4) | remove frame 8, return ['int', 1, 'pad', 23]
+    F0  []
+    F4  [int, 1, pad, 23]
+
+059 4:5 ReturnInstruction(value_type=4) | remove frame 4, return ['int', 1, 'pad', 23]
+    F0  [int, 1, pad, 23]
+
+060 0:38 DiscardValue(type=4) | locals unchanged
+    F0  []
+
+061 0:39 PushLocalPointer(offset=4) | locals unchanged
+    F0  [4, 0]
+
+062 0:40 DereferenceInstruction(type=2) | locals unchanged
+    F0  [0, 0]
+
+063 0:41 AddOffset(amount=3, new_size=1) | locals unchanged
+    F0  [3, 0]
+
+064 0:42 DereferenceInstruction(type=1) | locals unchanged
+    F0  [23]
+
+065 0:43 DiscardValue(type=1) | locals unchanged
+    F0  []
+
+066 0:44 PushLocalPointer(offset=7) | locals unchanged
+    F0  [7, 0]
+
+067 0:45 PushFunctionReference(callee=retrns_nion, type_arguments=(), function_id=5) | locals unchanged
+    F0  [7, 0, fn5]
+
+068 0:46 CallFunctionWithParamStacSize(size=0) | frame 5 initialized with []
+    F0  [7, 0]
+    F5  []
+
+069 5:0 LoadConstant(value=int) | locals unchanged
+    F0  [7, 0]
+    F5  [int]
+
+070 5:1 LoadConstant(value=1) | locals unchanged
+    F0  [7, 0]
+    F5  [int, 1]
+
+071 5:2 AddUnionPadding(full_union_size=5, type_inside=1) | locals unchanged
+    F0  [7, 0]
+    F5  [int, 1, pad, pad, pad]
+
+072 5:3 ReturnInstruction(value_type=5) | remove frame 5, return ['int', 1, 'pad', 'pad', 'pad']
+    F0  [7, 0, int, 1, pad, pad, pad]
+
+073 0:47 Store(target_type=5, value_type=5) | frame 0 [7:12] <- ['int', 1, 'pad', 'pad', 'pad']
+    F0  []
+
+074 0:48 PushLocalPointer(offset=12) | locals unchanged
+    F0  [12, 0]
+
+075 0:49 LoadConstant(value=1) | locals unchanged
+    F0  [12, 0, 1]
+
+076 0:50 LoadConstant(value=1) | locals unchanged
+    F0  [12, 0, 1, 1]
+
+077 0:51 Store(target_type=2, value_type=2) | frame 0 [12:14] <- [1, 1]
+    F0  []
+
+078 0:52 PushLocalPointer(offset=14) | locals unchanged
+    F0  [14, 0]
+
+079 0:53 LoadConstant(value=Person) | locals unchanged
+    F0  [14, 0, Person]
+
+080 0:54 PushLocalPointer(offset=7) | locals unchanged
+    F0  [14, 0, Person, 7, 0]
+
+081 0:55 DereferenceInstruction(type=5) | locals unchanged
+    F0  [14, 0, Person, int, 1, pad, pad, pad]
+
+082 0:56 DangerouslyPullValueOfTypeFromUnion(UnionSize=union[int, Person], TypeToPullOut=Person) | FAULT expected Person, got int (halt before extraction)
+    F0  [14, 0, Person, int, 1, pad, pad, pad]
+
+STOP at 0:56. Active tag int, requested Person. See fault.txt. Everything below is hypothetical.
+
+082 0:56 DangerouslyPullValueOfTypeFromUnion(UnionSize=union[int, Person], TypeToPullOut=Person) | invalid extraction, four undefined slots
+    F0  [14, 0, Person, undef, undef, undef, undef]
+
+083 0:57 AddUnionPadding(full_union_size=5, type_inside=4) | locals unchanged
+    F0  [14, 0, Person, undef, undef, undef, undef]
+
+084 0:58 Store(target_type=5, value_type=5) | frame 0 [14:19] <- ['Person', 'undef', 'undef', 'undef', 'undef']
+    F0  []
+
+085 0:59 LoadConstant(value=Person) | locals unchanged
+    F0  [Person]
+
+086 0:60 PushLocalPointer(offset=0) | locals unchanged
+    F0  [Person, 0, 0]
+
+087 0:61 DereferenceInstruction(type=4) | locals unchanged
+    F0  [Person, int, 1, pad, 23]
+
+088 0:62 AddUnionPadding(full_union_size=5, type_inside=4) | locals unchanged
+    F0  [Person, int, 1, pad, 23]
+
+089 0:63 PushFunctionReference(callee=takes_union, type_arguments=(Person,), function_id=6) | locals unchanged
+    F0  [Person, int, 1, pad, 23, fn6]
+
+090 0:64 CallFunctionWithParamStacSize(size=5) | frame 6 initialized with ['Person', 'int', 1, 'pad', 23]
+    F0  []
+    F6  []
+
+091 6:0 void fallthrough | remove frame 6, return []
+    F0  []
+
+092 0:65 LoadConstant(value=int) | locals unchanged
+    F0  [int]
+
+093 0:66 LoadConstant(value=1) | locals unchanged
+    F0  [int, 1]
+
+094 0:67 AddUnionPadding(full_union_size=5, type_inside=1) | locals unchanged
+    F0  [int, 1, pad, pad, pad]
+
+095 0:68 PushFunctionReference(callee=takes_union, type_arguments=(Person,), function_id=6) | locals unchanged
+    F0  [int, 1, pad, pad, pad, fn6]
+
+096 0:69 CallFunctionWithParamStacSize(size=5) | frame 6 initialized with ['int', 1, 'pad', 'pad', 'pad']
+    F0  []
+    F6  []
+
+097 6:0 void fallthrough | remove frame 6, return []
+    F0  []
+
+098 0:70 LoadConstant(value=union[int, string]) | locals unchanged
+    F0  [union[int, string]]
+
+099 0:71 PushLocalPointer(offset=19) | locals unchanged
+    F0  [union[int, string], 19, 0]
+
+100 0:72 DereferenceInstruction(type=5) | UNWRITTEN read frame 0 [19:24]
+    F0  [union[int, string], ?, ?, ?, ?, ?]
+
+101 0:73 AddUnionPadding(full_union_size=6, type_inside=5) | locals unchanged
+    F0  [union[int, string], ?, ?, ?, ?, ?]
+
+102 0:74 PushFunctionReference(callee=takes_double_union, type_arguments=(), function_id=7) | locals unchanged
+    F0  [union[int, string], ?, ?, ?, ?, ?, fn7]
+
+103 0:75 CallFunctionWithParamStacSize(size=6) | frame 7 initialized with ['union[int, string]', '?', '?', '?', '?', '?']
+    F0  []
+    F7  []
+
+104 7:0 void fallthrough | remove frame 7, return []
+    F0  []
+
+105 0:76 PushLocalPointer(offset=7) | locals unchanged
+    F0  [7, 0]
+
+106 0:77 LoadConstant(value=Person) | locals unchanged
+    F0  [7, 0, Person]
+
+107 0:78 LoadConstant(value=int) | locals unchanged
+    F0  [7, 0, Person, int]
+
+108 0:79 LoadConstant(value=3) | locals unchanged
+    F0  [7, 0, Person, int, 3]
+
+109 0:80 AddUnionPadding(full_union_size=3, type_inside=1) | locals unchanged
+    F0  [7, 0, Person, int, 3, pad]
+
+110 0:81 LoadConstant(value=23) | locals unchanged
+    F0  [7, 0, Person, int, 3, pad, 23]
+
+111 0:82 AddUnionPadding(full_union_size=5, type_inside=4) | locals unchanged
+    F0  [7, 0, Person, int, 3, pad, 23]
+
+112 0:83 Store(target_type=5, value_type=5) | frame 0 [7:12] <- ['Person', 'int', 3, 'pad', 23]
+    F0  []
+
+113 0:84 void fallthrough | halt before teardown
+    F0  []

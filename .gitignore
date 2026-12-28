@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+.vscode/
+.env
+.env.*
+node_modules/
+brag-output*/
+brag-live/

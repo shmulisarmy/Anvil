@@ -1,0 +1,9 @@
+function points(hits int, rate int) int {
+    return hits * rate
+}
+function main() {
+    print(points(7, 6))
+    print(points(rate: 12, hits: 5))
+}
+
+function print[T: any](item T) { !!Builtin }

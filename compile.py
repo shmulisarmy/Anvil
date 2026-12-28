@@ -1,7 +1,7 @@
 from copy import deepcopy
 from pre_compile import declaration_paths
 from dataclasses import dataclass, replace
-from ast_nodes import Dereference, GenericParameter, InterfaceDecl, MethodSignature, AddressOf, NamedArgument, If, Node, Return, Type, TypeAlias, While, builtinTypes
+from ast_nodes import As, Dereference, GenericParameter, InterfaceDecl, MethodSignature, AddressOf, NamedArgument, If, Node, Return, Type, TypeAlias, While, builtinTypes
 from ast_nodes import Binary, Block, Call, ClassDecl, CompositeLiteral, Declaration, Expression, FieldAccess, FunctionDecl, Identifier, Integer, Program, Scope, String, TypeRef, TypedName, VarDecl
 
 
@@ -164,6 +164,7 @@ def specialize(signature: MethodSignature, bindings: dict[str, TypeRef]) -> Meth
 
 
 def method_signature(scope: Scope, owner: TypeRef, name: str) -> MethodSignature | None:
+    
     owner = expand_type(scope, owner)
     bound = bound_for(scope, owner.name)
     if bound:
@@ -238,6 +239,8 @@ class ResolvedCall:
     function: FunctionDecl | MethodSignature
     arguments: list[Expression]
     type_arguments: list[TypeRef]
+    # Only signatures omit this from their parameter list.
+    signature_receiver: Expression | None = None
 
 
 def receiver_type(scope: Scope, receiver: Expression, light_type_inference_only=False) -> tuple[TypeRef, bool]:
@@ -253,8 +256,8 @@ def resolve_call(scope: Scope, call: Call, light_type_inference_only=False) -> R
     if isinstance(call.callee, FieldAccess):
         receiver = call.callee.object
         owner, is_pointer = receiver_type(scope, receiver, light_type_inference_only)
-        if not is_pointer:
-            receiver = AddressOf(receiver, implicit=True, span=receiver.span)
+        if is_pointer:
+            receiver = Dereference(receiver, span=receiver.span)
         bound = bound_for(scope, owner.name)
         if bound or owner.name in BUILTIN_OPERATORS:
             signature = method_signature(scope, owner, call.callee.field)
@@ -263,7 +266,8 @@ def resolve_call(scope: Scope, call: Call, light_type_inference_only=False) -> R
                 raise call.callee.error(f"'{kind}' has no method '{call.callee.field}'")
             if call.type_arguments:
                 raise call.error(f"Expected 0 type arguments for {signature.name}")
-            return ResolvedCall(signature, ordered_arguments(call, signature.name, signature.parameters), [])
+            arguments = ordered_arguments(call, signature.name, signature.parameters)
+            return ResolvedCall(signature, arguments, [], signature_receiver=receiver)
         cls = name_to_class(scope, owner.name, receiver)
         func = cls.get_method(call.callee.field)
         if func is None:
@@ -354,6 +358,8 @@ def get_expression_type(scope: Scope, expression: Expression, light_type_inferen
             if not v.type:
                 infer_variable_type(declaration_scope, v)
             return v.type
+        case As(value, target_type):
+            return target_type
         case _:
             raise Exception(f"unhandled {expression}")
 

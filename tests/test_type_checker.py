@@ -6,6 +6,49 @@ from type_checker import check_program
 
 
 class TypeCheckerTests(unittest.TestCase):
+    def test_temporary_receivers(self):
+        declarations = """
+            class Car {
+                speed int
+                stop() { this.speed = 0 }
+            }
+            class Person { car Car }
+            function make() Person { return Person{Car{1}} }
+        """
+        check_program(parse(declarations + "function main() { Car{1}.stop() }"))
+        for body in [
+            "x := make().car.speed",
+            "make().car.speed = 2",
+            "x := Car{1}.speed",
+            "n := 1\nx := Car{n}.speed",
+            "make().car.stop()",
+        ]:
+            with self.subTest(body=body), self.assertRaisesRegex(SourceError, "temporary"):
+                check_program(parse(declarations + "function main() {\n" + body + "\n}"))
+
+    def test_generic_value_and_pointer_receivers(self):
+        declarations = """
+            class Car {
+                speed int
+                stop() { this.speed = 0 }
+            }
+            type Ref = pointer[Car]
+            function identity[T: any](x T) T { return x }
+            function borrow(c Ref) Ref { return c }
+            function main() {
+                c := Car{1}
+                copy := identity(c)
+                copy.speed = 2
+                identity(&c).speed = copy.speed
+                speed := &borrow(&c).speed
+                borrow(&c).stop()
+                identity(c).stop()
+                value := (*identity(&c)).speed
+        """
+        check_program(parse(declarations + "}"))
+        with self.assertRaisesRegex(SourceError, "temporary"):
+            check_program(parse(declarations + "x := identity(c).speed\n}"))
+
     def test_while_scope(self):
         self.check("""
             i := 0
@@ -277,15 +320,14 @@ class TypeCheckerTests(unittest.TestCase):
         self.assertEqual([p.name for p in convert.parameters], ["this", "a", "b"])
         receiver, = display.parameters
         self.assertEqual(receiver.name, "this")
-        self.assertEqual(receiver.type.name, "pointer")
-        instance, = receiver.type.arguments
+        instance = receiver.type
         self.assertEqual(instance.name, "Box")
         self.assertEqual([t.name for t in instance.arguments], ["T"])
-        self.assertEqual(convert.generic_paths, {"T": [(0, 0, 0)], "U": [(1,)], "V": [(2,)]})
+        self.assertEqual(convert.generic_paths, {"T": [(0, 0)], "U": [(1,)], "V": [(2,)]})
 
     def test_non_generic_method(self):
         program = parse("class Person { speak(to_say: string) {} }")
         speak, = program.declarations[0].methods
         self.assertEqual(speak.generic_parameters, [])
         self.assertEqual([p.name for p in speak.parameters], ["this", "to_say"])
-        self.assertEqual(speak.parameters[0].type.arguments[0].name, "Person")
+        self.assertEqual(speak.parameters[0].type.name, "Person")

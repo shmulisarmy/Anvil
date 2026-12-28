@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source to Bytecode · compiler1</title>
+<style>
+body {background:#090c1c;color:#f7f5ec;font:1rem/1.5 system-ui;margin:3vw auto;width:min(94vw,1200px)}
+a {color:#5ef5cb} video {width:100%;max-height:76vh;display:block;background:#090c1c}
+h1 {font-size:clamp(1.4rem,4vw,2rem);margin:.5em 0}
+nav {display:flex;gap:1em;flex-wrap:wrap;margin:1em 0}
+</style>
+<main>
+<a href="https://github.com/shmulisarmy/compiler1#try-it">← compiler1 · Install and run the examples</a>
+<h1>Source to Bytecode</h1>
+<video controls playsinline preload="metadata" poster="preview.jpg" src="source-to-bytecode.mp4"></video>
+<nav aria-label="Chapters">
+<a href="#0">0:00 Start</a><a href="#25">0:25 Inference</a><a href="#121">2:01 Bytecode</a>
+<a href="#180">3:00 Recursion</a><a href="#230">3:50 Fibonacci</a>
+<a href="#277">4:37 Heap</a><a href="#321">5:21 Lists</a>
+</nav>
+<a href="source-to-bytecode.mp4" download>Download MP4 · 1080p</a>
+</main>
+<script>
+const film = document.querySelector('video')
+function seek() {
+  if (/^#\d+$/.test(location.hash)) film.currentTime = Number(location.hash.slice(1))
+}
+window.addEventListener('hashchange', seek)
+seek()
+</script>
+</html>

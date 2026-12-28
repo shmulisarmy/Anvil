@@ -1,0 +1,49 @@
+0:56 DangerouslyPullValueOfTypeFromUnion(UnionSize=union[int, Person], TypeToPullOut=Person) | FAULT expected Person, got int | before instruction
+{
+  "frames": [
+    {
+      "id": 0,
+      "pc": 56,
+      "locals": [
+        "int",
+        1,
+        "pad",
+        23,
+        0,
+        0,
+        23,
+        "int",
+        1,
+        "pad",
+        "pad",
+        "pad",
+        1,
+        1,
+        "?",
+        "?",
+        "?",
+        "?",
+        "?",
+        "?",
+        "?",
+        "?",
+        "?",
+        "?"
+      ],
+      "operands": [
+        14,
+        0,
+        "Person",
+        "int",
+        1,
+        "pad",
+        "pad",
+        "pad"
+      ]
+    }
+  ],
+  "output": [
+    "hello"
+  ],
+  "mode": "execution"
+}

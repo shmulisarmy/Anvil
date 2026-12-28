@@ -1,12 +1,13 @@
 import io
 import re
-import runpy
+import sys
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
 from formatter import Formatter
+from main import cli
 from parser import parse
 
 
@@ -23,6 +24,9 @@ class FormatterTests(unittest.TestCase):
                 get[U: any](u U) T { return this.item }
             }
             function main() {
+                takes_union[union[Person, string]](p as union[Person, string])
+                x = (a + b) as T
+                y = *(p as P) + (q as Q).item
                 while b {
                     if (Box{item: 1}).item > 0 { *p = (*q).item }
                     else if a { return f[int](x: "a\"b\n") }
@@ -44,6 +48,7 @@ class FormatterTests(unittest.TestCase):
                 x = id[int](2)
             }"""
         output = io.StringIO()
-        with patch.object(Path, "read_text", return_value=source), redirect_stdout(output):
-            runpy.run_path(str(Path(__file__).with_name("main.py")))
+        with (patch.object(Path, "read_text", return_value=source), redirect_stderr(output),
+              patch.object(sys, "argv", ["main.py", "generic.code"])):
+            cli()
         self.assertEqual(parse(output.getvalue()), parse(source))

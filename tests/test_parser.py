@@ -5,6 +5,25 @@ from parser import parse
 
 
 class ParserTests(unittest.TestCase):
+    def test_as_union_argument(self):
+        source = "takes_union[union[Person, string]](p as union[Person, string])"
+        statement, = parse("function f() { " + source + " }").declarations[0].body.statements
+        call = statement.expression
+        argument, = call.arguments
+        self.assertEqual(argument, ast.As(ast.Identifier("p"), call.type_arguments[0]))
+        self.assertEqual(argument.span.text, "p as union[Person, string]")
+
+    def test_as_precedence(self):
+        statement, = parse("function f() { p as T + *q as U }").declarations[0].body.statements
+        self.assertEqual(statement.expression, ast.Binary(
+            ast.As(ast.Identifier("p"), ast.TypeRef("T")), "+",
+            ast.As(ast.Dereference(ast.Identifier("q")), ast.TypeRef("U")),
+        ))
+
+    def test_as_requires_type(self):
+        with self.assertRaises(SyntaxError):
+            parse("function f() { p as }")
+
     def test_while(self):
         loop = "while running { while i < 3 { i = i + 1 } }"
         body = parse("function f() { " + loop + "\nreturn }").declarations[0].body

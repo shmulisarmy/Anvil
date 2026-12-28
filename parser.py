@@ -9,7 +9,7 @@ from diagnostics import SourceError, SourceRange
 
 
 TOKEN = re.compile(r'[A-Za-z_]\w*|[0-9]+|"(?:[^"\\\n]|\\.)*"|!!Builtin\b|[:=!<>]=|&&|\|\||\n|\S')
-KEYWORDS = {"interface", "class", "function", "type", "return", "if", "else", "while"}
+KEYWORDS = {"interface", "class", "function", "type", "return", "if", "else", "while", "as"}
 PRECEDENCE = {
     "||": 1,
     "&&": 2,
@@ -190,8 +190,7 @@ class Parser:
         name = self.name()
         span = self.span_from(start)
         own_types = self.constraints()
-        pointer = ast.TypeRef("pointer", [self.make_type("Self", [], start)], span=span)
-        receiver = ast.TypedName("this", pointer, span=span)
+        receiver = ast.TypedName("this", self.make_type("Self", [], start), span=span)
         for param in types.keys() & own_types.keys():
             if types[param] != own_types[param]:
                 raise own_types[param].error(f"Cannot change class constraint for '{param}'")
@@ -274,7 +273,7 @@ class Parser:
 
         if self.current.isidentifier():
             following = self.tokens[self.index + 1][0]
-            if following == ":=" or following.isidentifier():
+            if following == ":=" or (following.isidentifier() and following != "as"):
                 name = self.name()
                 if self.take(":="):
                     return ast.VarDecl(name, None, self.expression(), span=self.span_from(start))
@@ -300,6 +299,8 @@ class Parser:
     def expression(self, minimum: int = 1, *, allow_literal: bool = True) -> ast.Expression:
         start = self.offset
         left = self.unary(allow_literal)
+        while self.take("as"):
+            left = ast.As(left, self.type_ref(), span=self.span_from(start))
         while (priority := PRECEDENCE.get(self.current, 0)) >= minimum:
             operator = self.current
             self.index += 1

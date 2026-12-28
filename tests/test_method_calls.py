@@ -1,6 +1,6 @@
 import unittest
 
-from ast_nodes import AddressOf, Identifier, Integer, TypeRef
+from ast_nodes import Dereference, Identifier, Integer, TypeRef
 from compile import get_expression_type, resolve_call
 from diagnostics import SourceError
 from parser import parse
@@ -28,7 +28,7 @@ class MethodCallTests(unittest.TestCase):
         resolved = resolve_call(scope, call)
         self.assertEqual(resolved.function.name, "append")
         self.assertTrue(resolved.function.is_builtin)
-        self.assertEqual(resolved.arguments, [AddressOf(Identifier("l")), Integer(1)])
+        self.assertEqual(resolved.arguments, [Identifier("l"), Integer(1)])
         self.assertEqual(resolved.type_arguments, [TypeRef("int")])
         self.assertEqual(call.arguments, [Integer(1)])
         self.assertEqual(resolve_call(scope, call), resolved)
@@ -37,7 +37,7 @@ class MethodCallTests(unittest.TestCase):
     def test_pointer_receiver(self):
         scope = self.check("p pointer[List[int]]\np.append(1)")
         call = scope.statements[-1].expression
-        self.assertEqual(resolve_call(scope, call).arguments[0], Identifier("p"))
+        self.assertEqual(resolve_call(scope, call).arguments[0], Dereference(Identifier("p")))
 
     def test_generic_method(self):
         scope = self.check('x string = l.map("hi")\ny string = l.map[string]("hi")\nz int = l.first()')

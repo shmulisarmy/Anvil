@@ -1,0 +1,13 @@
+class Run {
+    hits int
+    rate int
+    points() int {
+        return this.hits * this.rate
+    }
+}
+function main() {
+    r := Run{rate: 6, hits: 7}
+    print(r.points())
+}
+
+function print[T: any](item T) { !!Builtin }

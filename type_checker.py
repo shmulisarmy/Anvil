@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 
 from ast_nodes import (
     AddressOf, Assignment, Binary, Block, Call, ClassDecl, CompositeLiteral, Expression,
@@ -79,40 +80,45 @@ def check_return_paths(function: FunctionDecl) -> None:
 def check_program(program: Program, errors: list[SourceError] | None = None) -> None:
     prepare_generic_paths(program)
     for decl in program.iter_declarations():
-        if isinstance(decl, TypeAlias):
-            continue
-        if isinstance(decl, InterfaceDecl):
-            if decl.name == "any" and decl.methods:
-                raise decl.error("The 'any' interface must be empty")
-            seen = set()
-            for method in decl.methods:
-                if method.name in seen:
-                    raise method.error(f"Duplicate interface method '{method.name}'")
-                seen.add(method.name)
-                for param in method.parameters:
-                    _check_type(program, param.type, param.type)
-                _check_type(program, method.return_type, method.return_type)
-                _check_operator_signature(method, TypeRef("Self"))
-            continue
-        for constraint in decl.constraints.values():
-            interface_for(decl, constraint)
-        if isinstance(decl, ClassDecl):
-            for field in decl.fields:
-                _check_type(decl, field.type, field.type)
-        else:
-            for param in decl.parameters:
-                _check_type(decl, param.type, param.type)
-            result = function_result(decl)
-            _check_type(decl, result, result)
-            if isinstance(decl.parent_scope, ClassDecl):
-                _check_operator_signature(decl, decl.parameters[0].type.arguments[0])
-            check_block(decl.body, errors)
-            try:
-                check_return_paths(decl)
-            except SourceError as error:
-                if errors is None:
-                    raise
-                errors.append(error)
+        match decl:
+            case TypeAlias():
+                continue
+            case InterfaceDecl():
+                if decl.name == "any" and decl.methods:
+                    raise decl.error("The 'any' interface must be empty")
+                seen = set()
+                for method in decl.methods:
+                    if method.name in seen:
+                        raise method.error(f"Duplicate interface method '{method.name}'")
+                    seen.add(method.name)
+                    for param in method.parameters:
+                        _check_type(program, param.type, param.type)
+                    _check_type(program, method.return_type, method.return_type)
+                    _check_operator_signature(method, TypeRef("Self"))
+            case ClassDecl():
+                _check_constraints(decl)
+                for field in decl.fields:
+                    _check_type(decl, field.type, field.type)
+            case FunctionDecl():
+                _check_constraints(decl)
+                for param in decl.parameters:
+                    _check_type(decl, param.type, param.type)
+                result = function_result(decl)
+                _check_type(decl, result, result)
+                if isinstance(decl.parent_scope, ClassDecl):
+                    _check_operator_signature(decl, decl.parameters[0].type)
+                check_block(decl.body, errors)
+                try:
+                    check_return_paths(decl)
+                except SourceError as error:
+                    if errors is None:
+                        raise
+                    errors.append(error)
+
+
+def _check_constraints(decl: ClassDecl | FunctionDecl) -> None:
+    for constraint in decl.constraints.values():
+        interface_for(decl, constraint)
 
 
 def check_block(block: Block, errors: list[SourceError] | None = None) -> None:
@@ -133,26 +139,39 @@ def _type_name(t: TypeRef) -> str:
 
 
 
+class TypeAssignability(Enum):
+    AsIs = auto()
+    WithUnionPadding = auto()
 
 
-
-def _check_type_assignability(scope: Scope, value: Expression, actual: TypeRef, expected: TypeRef, *, field_name: str | None = None) -> None:
+def _check_type_assignability(scope: Scope, value: Expression, actual: TypeRef, expected: TypeRef, *, field_name: str | None = None) -> TypeAssignability:
     resolved_expected_type = resolve_type_reference(scope, expected)
     resolved_actual_type = resolve_type_reference(scope, actual)
 
+    if resolved_actual_type == resolved_expected_type:
+        return TypeAssignability.AsIs
     if isinstance(resolved_expected_type, UnionType):
-        if isinstance(resolved_actual_type, UnionType):
-            if all(member in resolved_expected_type.members for member in resolved_actual_type.members):
-                return
-            detail = f" for field '{field_name}'" if field_name else ""
-            raise value.error(f"Cannot assign {_type_name(actual)} to {_type_name(expected)}{detail}: not all source types are allowed")
+        # if isinstance(resolved_actual_type, UnionType):
+        #     if all(member in resolved_expected_type.members for member in resolved_actual_type.members):
+        #         return
+        #     detail = f" for field '{field_name}'" if field_name else ""
+        #     print("resolved_expected_type.members:")
+        #     for mem in resolved_expected_type.members:
+        #         print(f"{mem=}\n")
+        #     for member in resolved_actual_type.members:
+        #         print(f"{member = }\n")
+        #         print(f"{member in resolved_expected_type.members = }\n")
+        #     raise
+            # raise value.error(f"Cannot assign {_type_name(actual)} to {_type_name(expected)}{detail}: not all source types are allowed")
         if resolved_actual_type not in resolved_expected_type.members:
                 detail = f" for field '{field_name}'" if field_name else ""
                 raise value.error(f"{_type_name(actual)}{detail} is not a member of union {_type_name(expected)}")
+        return TypeAssignability.WithUnionPadding
     else:
         if resolved_actual_type != resolved_expected_type:
             detail = f" for field '{field_name}'" if field_name else ""
             raise value.error(f"Expected {_type_name(expected)}, got {_type_name(actual)}{detail}")
+    return TypeAssignability.AsIs
 
 
 
@@ -178,7 +197,8 @@ def _check_call(scope: Block, call: Call) -> TypeRef:
     resolved = resolve_call(scope, call)
     func = resolved.function
     if isinstance(func, MethodSignature):
-        check_expression(scope, call.callee.object)
+        assert resolved.signature_receiver is not None
+        check_expression(scope, resolved.signature_receiver)
         bindings = {}
     else:
         bindings = make_type_map(func.type_parameters, resolved.type_arguments)
@@ -191,7 +211,7 @@ def _check_call(scope: Block, call: Call) -> TypeRef:
     return call_return_type(resolved)
 
 
-def _is_addressable(scope: Block, value: Expression) -> bool:
+def _is_addressable(scope: Scope, value: Expression) -> bool:
     if isinstance(value, FieldAccess):
         # A pointer receiver denotes storage even when returned by a call.
         _, is_pointer = receiver_type(scope, value.object)
@@ -206,11 +226,15 @@ def check_expression(scope: Block, expression: Expression) -> TypeRef:
         case Call():
             return _check_call(scope, expression)
         case AddressOf(value=value):
-            value_type = check_expression(scope, value)
-            if not expression.implicit and not _is_addressable(scope, value):
+            if not _is_addressable(scope, value):
                 raise expression.error("Cannot take address of expression: expected a variable, addressable field, or dereference")
+            value_type = check_expression(scope, value)
             return TypeRef("pointer", [value_type])
-        case FieldAccess(object=obj) | Dereference(value=obj):
+        case FieldAccess(object=obj):
+            check_expression(scope, obj)
+            if not _is_addressable(scope, expression):
+                raise expression.error(f"Cannot access field '{expression.field}' on a temporary value. Store it in a variable first.")
+        case Dereference(value=obj):
             check_expression(scope, obj)
         case CompositeLiteral():
             cls, arguments = resolve_literal(scope, expression)
@@ -238,7 +262,7 @@ def check_statement(scope: Block, statement: Statement, errors: list[SourceError
     match statement:
         case VarDecl(initializer=None):
             return
-        case VarDecl(initializer=value):
+        case VarDecl(initializer=value) if value is not None:
             actual = check_expression(scope, value)
             if statement.type is None:
                 statement.type = replace(actual, infered=True)

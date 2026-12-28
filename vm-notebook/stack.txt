@@ -1,0 +1,39 @@
+{
+  "frames": [
+    {
+      "id": 0,
+      "pc": 84,
+      "locals": [
+        "int",
+        1,
+        "pad",
+        23,
+        0,
+        0,
+        23,
+        "Person",
+        "int",
+        3,
+        "pad",
+        23,
+        1,
+        1,
+        "Person",
+        "undef",
+        "undef",
+        "undef",
+        "undef",
+        "?",
+        "?",
+        "?",
+        "?",
+        "?"
+      ],
+      "operands": []
+    }
+  ],
+  "output": [
+    "hello"
+  ],
+  "mode": "hypothetical"
+}
