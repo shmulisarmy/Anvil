@@ -4,13 +4,13 @@ Anvil is a small, statically typed language with a bytecode compiler and virtual
 
 ## Try it
 
-Paste this into a terminal from **any directory** on macOS or Linux. You don't need Python, Homebrew or a checkout.
+Paste this into Bash or Zsh from **any directory** on macOS or Linux. You don't need Python, Homebrew or a checkout.
 
 ```sh
-( f=$(mktemp) || exit 1; trap 'rm -f "$f"' EXIT; curl -fsSL https://raw.githubusercontent.com/shmulisarmy/Anvil/master/dist/install-anvil.sh -o "$f" && sh "$f" )
+( f=$(mktemp) || exit 1; trap 'rm -f "$f"' EXIT; curl -fsSL https://raw.githubusercontent.com/shmulisarmy/Anvil/master/dist/install-anvil.sh -o "$f" && sh "$f" ) && export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Choose **fibonacci.anvil** from the 20 examples. You'll see the source followed by `5`. Try **fib-more.anvil** to run the same function on inputs 5 through 10.
+The installer opens a picker with 20 examples. Choose **fibonacci.anvil** and press Enter. You'll see the source followed by `5`. Type `anvil` to open the picker again and try **fib-more.anvil** for inputs 5 through 10.
 
 [Inspect the installer](dist/install-anvil.sh) · [Browse the examples](examples)
 
@@ -22,18 +22,26 @@ Choose **fibonacci.anvil** from the 20 examples. You'll see the source followed 
 
 ## Run your own program
 
-Run `anvil` from any folder to open the picker again. If your shell cannot find it, use `~/.local/bin/anvil`.
+The examples are real source files installed in `~/.local/share/anvil/app/examples/`. You can run them offline.
 
 Copy an example to your current directory, edit it, and run it.
 
 ```sh
 cp ~/.local/share/anvil/app/examples/fibonacci.anvil ./my-first.anvil
-~/.local/bin/anvil my-first.anvil
-~/.local/bin/anvil --ir my-first.anvil
-~/.local/bin/anvil --debug my-first.anvil
+anvil my-first.anvil
+anvil --ir my-first.anvil
+anvil --debug my-first.anvil
 ```
 
 `--ir` shows specialized instructions. `--debug` adds the VM trace and memory state. Program output goes to stdout. The compiler writes source listings and diagnostics to stderr.
+
+## Using Anvil in a new terminal
+
+The install command adds `~/.local/bin` to the current shell’s search path. It leaves your shell settings alone. If a new terminal can’t find `anvil`, run `~/.local/bin/anvil` directly or add this line to `~/.zshrc` for Zsh or `~/.bashrc` for Bash.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
 
 ## Installation details
 

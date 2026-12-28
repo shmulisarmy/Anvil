@@ -18,6 +18,6 @@ Build from the root with sh packaging/build.sh > dist/install-anvil.sh. Check th
 
 ## Verification
 
-Run sh packaging/test.sh and test the README command from outside the checkout in a terminal. Confirm picker selection, a path with spaces and reinstall without curl.
+Run sh packaging/test.sh and test the README command from outside the checkout in a terminal. Begin without ~/.local/bin on PATH. Verify that the README command makes bare anvil available in the same shell without editing startup files. Confirm picker selection, a path with spaces and reinstall without curl.
 
 ## Child DOX Index
