@@ -5,10 +5,10 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, fields
 from typing import TypeAlias, cast
 
-import generic_ir as ir
+import bytecode as ir
 from ast_nodes import (
     BuiltinType, ClassDecl, ClassType, FunctionDecl, GenericParameter, MethodSignature,
-    PointerType, Type, TypeRef, UnionType,
+    PointerType, Type, TypeRef, UnionType, VOID,
 )
 from compile import OPERATORS, function_result
 from compiler_tools import resolve_type_reference
@@ -77,7 +77,7 @@ def _bindings(declaration: FunctionDecl | ClassDecl,
     return bindings
 
 
-def _field_types(owner: ClassType) -> Iterator[tuple[str, Type]]:
+def field_types(owner: ClassType) -> Iterator[tuple[str, Type]]:
     cls = owner.declaration
     bindings = _bindings(cls, tuple(owner.arguments))
     for field in cls.fields:
@@ -89,7 +89,7 @@ def get_field_offset(field: ir.FieldOffset[Type]) -> int:
     if not isinstance(owner, ClassType):
         raise ValueError("Field offsets require a concrete class")
     offset = 0
-    for name, t in _field_types(owner):
+    for name, t in field_types(owner):
         if name == field.field_name:
             return offset
         offset += get_size(t)
@@ -104,14 +104,14 @@ def get_size(t: Type) -> int:
         case BuiltinType("int" | "bool"):
             return 1
         case PointerType():
-            return 2
+            return 1
         case BuiltinType("string"):
             return 4  # length, capacity, address, heap flag
         case UnionType(members):
             # Reserve one slot for the active member's concrete Type. IR doesn't write it yet.
             return 1 + max(map(get_size, members), default=0)
         case ClassType():
-            return sum(get_size(field_type) for _, field_type in _field_types(t))
+            return sum(get_size(field_type) for _, field_type in field_types(t))
         case _:
             raise ValueError(f"Cannot size unresolved or unsupported type {t}")
 
@@ -186,6 +186,8 @@ def lower_to_sizes(instance: SpecializedFunction) -> LoweredFunction:
                 sized.append(ir.AddOffset(get_field_offset(field), get_size(t), span=instruction.span))
             case ir.AddUnionPadding(union, member):
                 sized.append(ir.AddUnionPadding(get_size(union), get_size(member), span=instruction.span))
+            case ir.DangerouslyPullValueOfTypeFromUnion(union, member):
+                sized.append(ir.DangerouslyPullValueOfTypeFromUnion(get_size(union), member, span=instruction.span))
             case ir.Store(target, value):
                 sized.append(ir.Store(get_size(target), get_size(value), span=instruction.span))
             case ir.ReturnInstruction(value):
@@ -259,6 +261,8 @@ def lower_program(main: FunctionDecl) -> list[LoweredFunction]:
         if declaration_id not in templates:
             templates[declaration_id] = generate_block_ir(fn.body)
         instance = specialize_function(fn, args, templates[declaration_id])
+        if not fn.is_builtin and instance.return_type == VOID and (not instance.instructions or not isinstance(instance.instructions[-1], ir.ReturnInstruction)):
+            instance.instructions.append(ir.ReturnInstruction(None, span=fn.span))
         for site, callee, type_arguments in _callees(instance.instructions):
             site.function_id = enqueue(callee, type_arguments)
         lowered = lower_to_sizes(instance)

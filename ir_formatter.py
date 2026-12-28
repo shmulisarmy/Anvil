@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from urllib.parse import quote
 
-import generic_ir as ir
+import bytecode as ir
 from ast_nodes import (
     BuiltinType, ClassDecl, ClassType, FunctionDecl, MethodSignature, PointerType,
     Type, TypeRef, UnionType,

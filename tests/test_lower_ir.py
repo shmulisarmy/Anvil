@@ -1,7 +1,7 @@
 from pathlib import Path
 import unittest
 
-import generic_ir as ir
+import bytecode as ir
 from ast_nodes import INT, STRING, VOID, ClassType, PointerType, TypeRef, UnionType
 from diagnostics import SourceError
 from ir_formatter import format_ir
@@ -17,6 +17,30 @@ def lower(source):
 
 
 class LowerIRTests(unittest.TestCase):
+    def test_union_cast_is_sized_and_linked(self):
+        from linker import link
+        main, = lower("function main() {\n u union[int, bool] = 1\n x := u as int\n}")
+        pulls = [op for op in main.sized_instructions if isinstance(op, ir.DangerouslyPullValueOfTypeFromUnion)]
+        self.assertEqual(len(pulls), 1)
+        self.assertEqual(pulls[0].UnionSize, 2)
+        self.assertEqual(pulls[0].TypeToPullOut, INT)
+        self.assertIn(pulls[0], link([main]).instructions)
+    def test_void_fallthrough_links_empty_callee(self):
+       
+        from linker import link
+        main, noop = lower("function noop() {}\nfunction main() {\n noop()\n}")
+        self.assertEqual(len(noop.sized_instructions), 1)
+        noop_return = noop.sized_instructions[0]
+        assert isinstance(noop_return, ir.ReturnInstruction)
+        self.assertEqual(noop_return.value_type, 0)
+        main_return = main.sized_instructions[-1]
+        assert isinstance(main_return, ir.ReturnInstruction)
+        self.assertEqual(main_return.value_type, 0)
+        linked = link([main, noop])
+        start = linked.function_starts[noop.function_id]
+        self.assertTrue(any(isinstance(op, ir.LoadConstant) and op.value == start for op in linked.instructions))
+
+
     def test_function_ids_identify_concrete_instances(self):
         source = """
             interface Addable { __add__(other Self) Self }

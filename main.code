@@ -15,6 +15,7 @@ class Person{
     age int
 
     __add__(other Self) Self {
+        this.age = this.age + other.age
         return this
     }
 }
@@ -29,6 +30,23 @@ class Car[GasKind:any]{
     }
 }
 
+
+
+function list_append[T:any](list pointer[List[T]], item T){
+    !!Builtin
+}
+
+
+
+class List[T:any]{
+    len int
+    cap int
+    mem pointer[T]
+
+
+
+
+}
 
 
 
@@ -56,42 +74,135 @@ function print[T:any](item T){
 }
 
 
+function malloc[T:any](amount int)pointer[T]{
+    !!Builtin
+}
+
+function realloc[T:any](p: pointer[T], amount int)pointer[T]{
+    !!Builtin
+}
+
+
+function free[T:any](p: pointer[T]){
+    !!Builtin
+}
+
+function new[T:any](value T)pointer[T]{
+    !!Builtin
+}
+
+
+
 function fib(n int)int{
     if n <= 2{
-        return 2
+        return n
     }
     res :=  fib(n-1) + fib(n-2)
-    print("res is ")
-    print(res)
     return res
 }
 
-function main() {
-    p := Person{1, 23}
-    if 1 == 1{
-        print("hello")
+
+
+class Pair{
+    first int
+    second int
+}
+
+
+
+
+
+
+function one_less(n int) int{
+    print(n)
+
+    r int = n
+    
+    if n == 1{
+        return 1
     }
-    fib(10)
-    a := 1
+    return one_less(n-1)
+}
+
+
+
+
+
+
+
+
+
+
+
+function main() {
+    person_heap_pointer := new(Person{id: 1, age: 53})
+    print(person_heap_pointer.age)
+
+
+    l := List{
+        0, 10, malloc[int](10)
+    }
+
+
+    v := 0
+    while v < 100{
+        list_append(&l, v)
+        v = v+1
+    }
+    print(l)
+
+
+
+    people := List[Person]{
+        1, 1, new(Person{id:1, age:23})
+    }
+   
+
+    p_id := 1
+    while p_id < 10{
+        list_append(&people, 
+            Person{id:p_id, age: 23}
+        )
+        p_id=p_id+1
+    }
+    print(people)
+    
+
+
+    one_less(100)
+    f := 1
+    while f < 10{
+        f = f+1
+        print(f)
+        print(fib(f))
+    }
+    c := Car{1, Pair{1, 1}}
+    person := Person{id: 1, age: 23}
+    person2 := Person{id: 2, age: 28}
+    person3 := person+person2
+    print(1)
+    print(person)
+    print(c)
+    person.id = 2
+    p := Person{
+        id: 1,
+        age: 23
+    }
+    a := 0
     while a < 10{
         a = a+1
-        print(a)
     }
     pp := &p
     age := p.age
-    add(1, 2)
-    generic_add(1, 2)
-    generic_add(p, p)
     pp.age
-    u := retrns_nion()
     c := Car{
-        milage: 1,
-        gas: 1
+        milage: 100,
+        gas: 100
     }
-    bigger_u union[Person, int, Car[int]] = u as int
-    takes_union[Person](p)
-    takes_union[Person](1)
-    u = Person{3, 23}
+    print(person.id)
+
+
+    free(person_heap_pointer)
 
 }
 

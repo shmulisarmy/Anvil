@@ -13,3 +13,7 @@ def highlight_range(text: str, start: int, end: int) -> str:
 
 def object_from_id(object_id: int) -> object:
     return ctypes.cast(object_id, ctypes.py_object).value
+
+
+def blue(text) -> str:
+    return f"\033[1;34m{text}\033[0m"

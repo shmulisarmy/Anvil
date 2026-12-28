@@ -7,7 +7,7 @@ from compile import (
     OPERATORS, expand_type, function_result, get_expression_type, get_symbol, make_type_map,
     method_signature, receiver_type, recursively_map_types, resolve_call, resolve_literal,
 )
-from generic_ir import (
+from bytecode import (
     AddOffset, AddUnionPadding, BinaryOperation, CallFunctionWithParamStacSize, DangerouslyPullValueOfTypeFromUnion, DeclareLocal,
     DereferenceInstruction, DiscardValue, FieldOffset, Jump, JumpIfZero, Label,
     LoadConstant, PushFunctionReference, PushMethodReference, ReturnInstruction, Store,

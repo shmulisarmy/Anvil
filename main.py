@@ -7,9 +7,11 @@ from ast_nodes import FunctionDecl
 from formatter import Formatter
 from diagnostics import SourceError
 from ir_formatter import format_ir
+from linker import link
 from lower_ir import lower_program
 from parser import parse
 from type_checker import check_program
+from vm import Vm
 
 
 def report(error: SourceError) -> None:
@@ -42,6 +44,21 @@ try:
                             color=ir_color, function_id=instance.function_id,
                             type_arguments=instance.type_arguments)
         print("\n" + listing, file=sys.stderr)
+
+
+
+    linked_program = link(lowered)
+    main_id = lowered[0].function_id
+    main_start = linked_program.function_starts[main_id]
+
+
+    vm = Vm(linked_program.instructions, main_start,
+            stack=[0] * linked_program.frame_sizes_by_start[main_start],
+            builtins=linked_program.builtins, frame_sizes_by_start=linked_program.frame_sizes_by_start)
+    vm.run(trace=False)
+    print(f"{vm.heap=}")
+
+    
 
 except SourceError as error:
     report(error)
