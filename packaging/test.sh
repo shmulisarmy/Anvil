@@ -19,8 +19,8 @@ cd "$tmp"
 sh install.sh </dev/null
 rm bin/curl
 sh install.sh </dev/null
-runner="$HOME/.local/bin/compiler1"
-examples="$HOME/.local/share/compiler1/app/examples"
+runner="$HOME/.local/bin/anvil"
+examples="$HOME/.local/share/anvil/app/examples"
 test -f "$examples/../reference/interfaces/invalid_wrapper.code"
 for file in "$examples"/*.code; do
     "$runner" "$file" </dev/null >/dev/null 2>log || { cat log; exit 1; }

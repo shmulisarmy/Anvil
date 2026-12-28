@@ -1,8 +1,8 @@
-# compiler1
+# Anvil
 
 ## Purpose
 
-Compile .code programs to bytecode and run them on the bundled VM. The README is the entry point for people trying the language.
+Use Anvil for the project name and anvil for the executable. Compile .code programs to bytecode and run them on the bundled VM. The README is the entry point for people trying the language.
 
 ## Ownership
 

@@ -14,7 +14,7 @@ Keep the CLI independent of system Python and preserve the caller’s directory 
 
 ## Work Guidance
 
-Build from the root with sh packaging/build.sh > dist/install-compiler1.sh. Check the source list before sharing. Keep README paths aligned with the actual artifact.
+Build from the root with sh packaging/build.sh > dist/install-anvil.sh. Check the source list before sharing. Keep README paths aligned with the actual artifact.
 
 ## Verification
 

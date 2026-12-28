@@ -135,7 +135,7 @@ def select_file(paths: list[Path]) -> Path | None:
 
 
 def cli():
-    parser = argparse.ArgumentParser(description="Show the parsed source and run a .code file.")
+    parser = argparse.ArgumentParser(prog="anvil", description="Compile and run an Anvil .code file.")
     parser.add_argument("file", nargs="?", type=Path,
                         help="Path to a .code program, or omit to select a file from examples")
     parser.add_argument("--ir", action="store_true", help="Show specialized instructions on stderr")

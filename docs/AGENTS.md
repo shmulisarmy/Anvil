@@ -6,7 +6,7 @@ Host the walkthrough on GitHub Pages and explain compiler decisions.
 
 ## Ownership
 
-index.html plays source-to-bytecode.mp4 with preview.jpg. Pages serves this directory from master. Keep .nojekyll in place. The film is the 6:29 Fibonacci extension of Encore with compiler1 labels.
+index.html plays source-to-bytecode.mp4 with preview.jpg. Pages serves this directory from master. Keep .nojekyll in place. The film is the 6:29 Fibonacci extension of Encore with Anvil labels.
 
 expression-types.md covers type retrieval. generic-ir.md and race-ir-notes.md document earlier IR investigations.
 
