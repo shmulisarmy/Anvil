@@ -4,7 +4,8 @@ import unittest
 
 from ast_nodes import INT
 from heap import Heap
-from linker import builtin_print, link
+from builtin_functions import builtin_print
+from linker import link
 from tests.test_lower_ir import lower
 from vm import Vm
 

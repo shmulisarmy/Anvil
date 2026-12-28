@@ -127,8 +127,8 @@ class Vm:
                         raise
                     v = self.stack[len(self.stack) - value_type:]
                     most_recent_frame = self.stackFrames.pop()
-                    if most_recent_frame.returnAddress == None:
-                        print(f"{self.stack=}")
+                    if trace and most_recent_frame.returnAddress is None:
+                        print(f"{self.stack=}", file=sys.stderr)
                     del self.stack[most_recent_frame.FrameStackStartLocation:]
                     self.stack.extend(v)
                     if most_recent_frame.returnAddress == None:

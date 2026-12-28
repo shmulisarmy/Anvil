@@ -1,0 +1,15 @@
+class Run {
+    hits int
+    rate int
+}
+function makeRun(h int, r int) {
+    return Run{h, r}
+}
+function points(run Run) {
+    return run.hits * run.rate
+}
+function main() {
+    print(points(makeRun(7, 6)))
+}
+
+function print[T: any](item T) { !!Builtin }

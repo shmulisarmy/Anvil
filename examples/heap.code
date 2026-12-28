@@ -1,0 +1,14 @@
+class Score {
+    pts int
+}
+function main() {
+    p := new(Score{18})
+    print(p.pts)
+    p.pts = 42
+    print(p.pts)
+    free(p)
+}
+
+function print[T: any](item T) { !!Builtin }
+function new[T: any](v T) pointer[T] { !!Builtin }
+function free[T: any](p pointer[T]) { !!Builtin }

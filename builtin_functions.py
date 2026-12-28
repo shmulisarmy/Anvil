@@ -17,7 +17,6 @@ def _format_value(t: Type, memory: list[Constant] | Heap, offset: int, heap: Hea
             size = get_size(inner_type)
             heap_pointer = memory[offset+2]
             assert isinstance(heap_pointer, HeapPointer)
-            print(f"{size=}")
             assert isinstance(length, int)
             for i in range(length):
                 values.append(_format_value(inner_type, heap, heap_pointer.mem + i * size, heap))

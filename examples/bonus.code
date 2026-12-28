@@ -1,0 +1,11 @@
+function main() {
+    score := 42
+    if score >= 40 {
+        score = score + 10
+    } else {
+        score = 0
+    }
+    print(score)
+}
+
+function print[T: any](item T) { !!Builtin }

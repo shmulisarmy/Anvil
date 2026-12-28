@@ -1,0 +1,19 @@
+class List[T: any] {
+    len int
+    cap int
+    mem pointer[T]
+}
+function main() {
+    l := List{0, 1, malloc[int](1)}
+    list_append(&l, 18)
+    print(l)
+    list_append(&l, 24)
+    print(l)
+    print(l.cap)
+    free(l.mem)
+}
+
+function print[T: any](item T) { !!Builtin }
+function malloc[T: any](n int) pointer[T] { !!Builtin }
+function list_append[T: any](l pointer[List[T]], item T) { !!Builtin }
+function free[T: any](p pointer[T]) { !!Builtin }

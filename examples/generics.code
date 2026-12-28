@@ -1,0 +1,13 @@
+class Run {
+    hits int
+    rate int
+}
+function show[T: any](value T) {
+    print(value)
+}
+function main() {
+    show(42)
+    show(Run{7, 6})
+}
+
+function print[T: any](item T) { !!Builtin }

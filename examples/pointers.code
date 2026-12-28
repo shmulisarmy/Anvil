@@ -1,0 +1,12 @@
+class Score {
+    pts int
+}
+function main() {
+    s := Score{18}
+    print(s.pts)
+    p := &s
+    p.pts = 42
+    print(s.pts)
+}
+
+function print[T: any](item T) { !!Builtin }
